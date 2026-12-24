@@ -1,0 +1,9 @@
+.venv
+.mongodb-data
+frontend/node_modules
+tests
+docs
+__pycache__
+.pytest_cache
+.env
+*.md
