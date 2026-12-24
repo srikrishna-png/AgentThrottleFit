@@ -168,7 +168,12 @@ export default function PlannerTab({
   };
 
   const probeChart = lastPlan && {
-    labels: ["Mode A (BS)", "Mode B (BS)", "Mode C (BS/Grid)", "Linear Est. (A)"],
+    labels: [
+      "Mode A (BS)",
+      "Mode B (BS)",
+      "Mode C (BS/Grid)",
+      lastPlan.mode_c?.comparison ? "Mode C Linear*" : "Mode A Linear",
+    ],
     datasets: [
       {
         label: "Feasibility Calls",
@@ -176,7 +181,10 @@ export default function PlannerTab({
           lastPlan.mode_a?.search?.feasible_calls ?? 0,
           lastPlan.mode_b?.search?.feasible_calls ?? 0,
           lastPlan.mode_c?.search?.feasible_calls ?? 0,
-          lastPlan.mode_a?.comparison?.naive_calls ?? lastPlan.mode_a?.c_min_aes ?? 0,
+          lastPlan.mode_c?.comparison?.naive_calls ??
+            lastPlan.mode_a?.comparison?.naive_calls ??
+            lastPlan.mode_a?.c_min_aes ??
+            0,
         ],
         backgroundColor: ["#3b82f6", "#8b5cf6", "#06b6d4", "#ef4444"],
         borderRadius: 6,
@@ -246,7 +254,9 @@ export default function PlannerTab({
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Burst α</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                Burst <span className="normal-case">α</span>
+              </span>
               <select value={alphaRatio} disabled={limiter !== "token_bucket"} onChange={(e) => setAlphaRatio(e.target.value)} className="w-full rounded-lg surface-subtle px-2 py-2 text-xs disabled:opacity-50">
                 <option value="1/1">1 / 1</option>
                 <option value="1/2">1 / 2</option>
@@ -369,7 +379,7 @@ export default function PlannerTab({
             {/* 4 Guardian-style KPI cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               <KpiCard
-                label="C_min (Mode A · FIFO)"
+                label="C_min · FIFO"
                 value={lastPlan.c_min_aes ?? "INF"}
                 sub={lastPlan.mode_a?.naive_underestimates ? `Naive ceil/T=${lastPlan.mode_a.naive_lower_bound_aes} underestimates` : "FIFO worker heap"}
                 tone={lastPlan.c_min_aes === null ? "red" : "blue"}
@@ -377,23 +387,23 @@ export default function PlannerTab({
                 barPct={lastPlan.c_min_aes ? (lastPlan.c_min_aes / Math.max(1, lastPlan.job_count)) * 100 : 100}
               />
               <KpiCard
-                label="C_max (Mode B Ceil)"
+                label="C_max · Ceil"
                 value={lastPlan.c_max_aes ?? "–"}
-                sub="Unshifted 60s/RPM envelope"
+                sub="Unshifted envelope"
                 tone="amber"
                 icon={Layers}
                 barPct={lastPlan.c_max_aes ? (lastPlan.c_max_aes / Math.max(1, lastPlan.job_count)) * 100 : 20}
               />
               <KpiCard
-                label="Recommended AES"
+                label="Recommended"
                 value={lastPlan.recommended_aes ?? "–"}
-                sub={lastPlan.cost_summary ? `Saves ${lastPlan.cost_summary.sandboxes_saved_vs_peak} vs peak ($${lastPlan.cost_summary.monthly_usd_saved_sandboxes}/mo)` : ""}
+                sub={lastPlan.cost_summary ? `Saves ${lastPlan.cost_summary.sandboxes_saved_vs_peak} ($${lastPlan.cost_summary.monthly_usd_saved_sandboxes}/mo)` : ""}
                 tone={lastPlan.status === "JOINTLY_VALID" ? "green" : lastPlan.status === "JOINTLY_VALID_SUBRANGE" ? "amber" : "red"}
                 icon={ShieldAlert}
                 barPct={lastPlan.recommended_aes ? (lastPlan.recommended_aes / Math.max(1, lastPlan.job_count)) * 100 : 15}
               />
               <KpiCard
-                label="Pre-flight Inflation"
+                label="Quota Bloat"
                 value={`${lastPlan.accounting_gap?.preflight_vs_actual_pct >= 0 ? "+" : ""}${lastPlan.accounting_gap?.preflight_vs_actual_pct ?? 0}%`}
                 sub={`${(lastPlan.accounting_gap?.provider_accounted_total ?? 0).toLocaleString()} vs ${(lastPlan.accounting_gap?.actual_tokens_total ?? 0).toLocaleString()} tok`}
                 tone="violet"

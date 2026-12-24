@@ -74,7 +74,7 @@ export function KpiCard({ label, value, sub, tone = "blue", icon: Icon, barPct =
               <Icon size={14} />
             </div>
           )}
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] truncate">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] leading-tight">
             {label}
           </span>
         </div>
