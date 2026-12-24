@@ -1,0 +1,40 @@
+{
+  "version": "2026-ptu-v1",
+  "confidence": "user_configured",
+  "note": "Editable model-specific parameters for PTU estimation and Azure proportional RPM derivation. Confirm against current Azure Foundry documentation before production commitments.",
+  "models": {
+    "gpt-4o": {
+      "rpm_per_1k_tpm": 6,
+      "input_weight": 1,
+      "output_weight": 4,
+      "cached_input_weight": 0,
+      "tokens_per_ptu": 2500,
+      "min_ptu": 15,
+      "ptu_step": 15,
+      "monthly_usd_per_ptu": 2448.0,
+      "cache_policy": "excluded_from_ptu_utilization"
+    },
+    "gpt-4o-mini": {
+      "rpm_per_1k_tpm": 10,
+      "input_weight": 1,
+      "output_weight": 4,
+      "cached_input_weight": 0,
+      "tokens_per_ptu": 37000,
+      "min_ptu": 15,
+      "ptu_step": 15,
+      "monthly_usd_per_ptu": 2448.0,
+      "cache_policy": "excluded_from_ptu_utilization"
+    },
+    "o3-mini": {
+      "rpm_per_1k_tpm": 1,
+      "input_weight": 1,
+      "output_weight": 4,
+      "cached_input_weight": 1,
+      "tokens_per_ptu": 8000,
+      "min_ptu": 15,
+      "ptu_step": 15,
+      "monthly_usd_per_ptu": 2448.0,
+      "cache_policy": "charged_at_full_input_weight"
+    }
+  }
+}
