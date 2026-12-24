@@ -104,7 +104,7 @@ export default function EdgeCasesTab() {
             Executable presets verifying both monotonic regimes and the exact counterexamples where Binary Search fails.
           </p>
         </div>
-        <button type="button" disabled={busy} onClick={runAll} className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 text-xs font-bold uppercase tracking-wide">
+        <button type="button" disabled={busy} onClick={runAll} className="inline-flex items-center gap-1.5 rounded-xl tf-gradient text-white px-4 py-2.5 text-xs font-bold shadow-lg shadow-indigo-900/30">
           <Play size={13} fill="currentColor" /> Run All {presets.length} Presets
         </button>
       </div>
@@ -155,7 +155,7 @@ export default function EdgeCasesTab() {
             <div className="text-[var(--text-secondary)]">Seed</div>
             <input type="number" value={fuzzSeed} onChange={(e) => setFuzzSeed(e.target.value)} className="rounded-lg surface-subtle px-3 py-1.5 w-24 font-mono tabular-nums" />
           </label>
-          <button type="button" disabled={busy} onClick={runFuzz} className="rounded-lg bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 text-xs font-bold uppercase">
+          <button type="button" disabled={busy} onClick={runFuzz} className="rounded-xl tf-gradient text-white px-4 py-2 text-xs font-bold">
             Run Fuzz Test
           </button>
         </div>

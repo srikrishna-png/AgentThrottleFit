@@ -147,10 +147,10 @@ export default function BenchmarksTab() {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="font-semibold text-sm">Scaling Curves</h2>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setChartView("interactive")} className={`px-3 py-1 rounded-lg text-xs font-semibold border ${chartView === "interactive" ? "bg-blue-600 text-white border-blue-600" : "surface-subtle"}`}>
+                <button type="button" onClick={() => setChartView("interactive")} className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${chartView === "interactive" ? "tf-gradient text-white border-transparent" : "surface-subtle"}`}>
                   Interactive Chart.js
                 </button>
-                <button type="button" onClick={() => setChartView("png")} className={`px-3 py-1 rounded-lg text-xs font-semibold border ${chartView === "png" ? "bg-blue-600 text-white border-blue-600" : "surface-subtle"}`}>
+                <button type="button" onClick={() => setChartView("png")} className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${chartView === "png" ? "tf-gradient text-white border-transparent" : "surface-subtle"}`}>
                   Matplotlib PNGs
                 </button>
               </div>
@@ -191,7 +191,7 @@ export default function BenchmarksTab() {
             <div>Range HI (≤200,000)</div>
             <input type="number" min="500" max="200000" value={miniHi} onChange={(e) => setMiniHi(e.target.value)} className="rounded-lg surface-subtle px-3 py-1.5 w-32 tabular-nums" />
           </label>
-          <button type="button" disabled={runningMini} onClick={runMini} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 text-white px-4 py-2 text-xs font-semibold">
+          <button type="button" disabled={runningMini} onClick={runMini} className="inline-flex items-center gap-1.5 rounded-xl tf-gradient text-white px-4 py-2 text-xs font-semibold">
             <Play size={13} /> {runningMini ? "Running…" : "Run Live"}
           </button>
         </div>

@@ -33,7 +33,7 @@ export function SafeRangeBar({ cMin, cMax, recommended, totalJobs }) {
         )}
         {recommended !== null && recommended !== undefined && (
           <div
-            className="absolute top-0 bottom-0 w-1 bg-blue-600"
+            className="absolute top-0 bottom-0 w-1 bg-indigo-500"
             style={{ left: pct(recommended) }}
             title={`Recommended: ${recommended} AES`}
           />
@@ -42,7 +42,7 @@ export function SafeRangeBar({ cMin, cMax, recommended, totalJobs }) {
       <div className="flex flex-wrap gap-4 text-xs text-[var(--text-secondary)]">
         <span><strong className="text-[var(--text-primary)]">C_min (Mode A FIFO):</strong> {cMin ?? "INFEASIBLE"} AES</span>
         <span><strong className="text-[var(--text-primary)]">C_max (Mode B Envelope):</strong> {cMax ?? "–"} AES</span>
-        <span><strong className="text-blue-600 dark:text-blue-400">Recommended (Joint Replay):</strong> {recommended ?? "–"} AES</span>
+        <span><strong className="text-indigo-500 dark:text-indigo-400">Recommended (Joint Replay):</strong> {recommended ?? "–"} AES</span>
       </div>
     </div>
   );

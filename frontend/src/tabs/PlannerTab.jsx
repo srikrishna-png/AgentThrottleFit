@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Cpu, Layers, Play, ShieldAlert, Sliders, Sparkles, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Clock, Cpu, Layers, Play, Sliders, Sparkles, Zap } from "lucide-react";
 import { BarElement, CategoryScale, Chart as ChartJS, Legend, LinearScale, Tooltip } from "chart.js";
 import { Bar } from "react-chartjs-2";
 import { apiFetch } from "../api/client.js";
@@ -28,6 +28,7 @@ export default function PlannerTab({
   onPlanComplete,
   dbConnected,
 }) {
+  const [sourceMode, setSourceMode] = useState(dbConnected ? "mongo" : "inline");
   const [profileId, setProfileId] = useState("openai_preflight");
   const [model, setModel] = useState("gpt-4o");
   const [quotaTpm, setQuotaTpm] = useState(12000);
@@ -54,6 +55,7 @@ export default function PlannerTab({
     setLoading(true);
     const activeQ = overrideQuota !== undefined ? Number(overrideQuota) : Number(quotaTpm);
     const [alpha_num, alpha_den] = alphaRatio.split("/").map(Number);
+    const useMongo = sourceMode === "mongo" && dbConnected && Boolean(selectedTraceId);
     const payload = {
       provider_profile: profileId,
       model,
@@ -63,10 +65,10 @@ export default function PlannerTab({
       alpha_num,
       alpha_den,
       usd_per_sandbox_month: Number(usdSandbox),
-      persist_run: dbConnected && Boolean(selectedTraceId),
+      persist_run: useMongo,
       include_schedules: true,
     };
-    if (dbConnected && selectedTraceId) payload.trace_id = selectedTraceId;
+    if (useMongo) payload.trace_id = selectedTraceId;
     else payload.inline_jobs = SAMPLE_INLINE_JOBS;
 
     try {
@@ -86,7 +88,7 @@ export default function PlannerTab({
     setError("");
     try {
       const body = { model, headroom_multiplier: 1.2 };
-      if (dbConnected && selectedTraceId) body.trace_id = selectedTraceId;
+      if (sourceMode === "mongo" && dbConnected && selectedTraceId) body.trace_id = selectedTraceId;
       else body.inline_jobs = SAMPLE_INLINE_JOBS;
       const { data } = await apiFetch("/api/ptu-estimate", { method: "POST", body });
       setPtuResult(data);
@@ -148,7 +150,7 @@ export default function PlannerTab({
   };
 
   const suggestedQuota = lastPlan?.gap_analysis?.q_min_paced_tpm;
-  const chartText = "#8c9db8";
+  const chartText = "#8392ab";
   const chartGrid = "rgba(148, 163, 184, 0.12)";
 
   const tokenChart = lastPlan && {
@@ -160,9 +162,9 @@ export default function PlannerTab({
           lastPlan.accounting_gap?.actual_tokens_total ?? 0,
           lastPlan.accounting_gap?.provider_accounted_total ?? 0,
         ],
-        backgroundColor: ["#10b981", "#f59e0b"],
-        borderRadius: 6,
-        barThickness: 26,
+        backgroundColor: ["#10b981", "#6366f1"],
+        borderRadius: 8,
+        barThickness: 28,
       },
     ],
   };
@@ -186,32 +188,117 @@ export default function PlannerTab({
             lastPlan.mode_a?.c_min_aes ??
             0,
         ],
-        backgroundColor: ["#3b82f6", "#8b5cf6", "#06b6d4", "#ef4444"],
-        borderRadius: 6,
+        backgroundColor: ["#4f46e5", "#7c3aed", "#06b6d4", "#f43f5e"],
+        borderRadius: 8,
       },
     ],
   };
 
   return (
-    <div className="flex flex-col xl:flex-row gap-4 items-start">
-      {/* Zoyla-inspired Persistent Left Parameter Rail */}
-      <aside className="rail-panel w-full xl:w-80 shrink-0 p-4 space-y-4 xl:sticky xl:top-16">
-        <div className="flex items-center justify-between">
-          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-            Run Parameters
+    <div className="space-y-5">
+      <ErrorBanner message={error} onDismiss={() => setError("")} />
+
+      {/* Exact ThresholdFit 2x2 Spacious KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <KpiCard
+          label="Minimum Concurrency (Mode A)"
+          value={lastPlan ? (lastPlan.c_min_aes ?? "INFEASIBLE") : "–"}
+          sub={
+            lastPlan
+              ? lastPlan.mode_a?.naive_underestimates
+                ? `Naive ceil/T=${lastPlan.mode_a.naive_lower_bound_aes} underestimates`
+                : "Deterministic FIFO worker heap"
+              : "Run optimization to calculate C_min"
+          }
+          badge="FIFO Heap"
+          tone={lastPlan?.c_min_aes === null ? "red" : "blue"}
+          icon={Cpu}
+        />
+        <KpiCard
+          label="Safe Ceiling (Mode B)"
+          value={lastPlan ? (lastPlan.c_max_aes ?? "–") : "–"}
+          sub={lastPlan ? "Unshifted 60s TPM / RPM envelope" : "Conservative sliding-window bound"}
+          badge="O(W) Probes"
+          tone="green"
+          icon={Zap}
+        />
+        <KpiCard
+          label="Recommended AES (Joint Replay)"
+          value={lastPlan ? (lastPlan.recommended_aes ?? "–") : "–"}
+          sub={
+            lastPlan?.cost_summary
+              ? `Saves ${lastPlan.cost_summary.sandboxes_saved_vs_peak} sandboxes ($${lastPlan.cost_summary.monthly_usd_saved_sandboxes}/mo)`
+              : "Validated under worker-held waits"
+          }
+          badge={lastPlan ? lastPlan.status.replaceAll("_", " ") : "AES Unit"}
+          tone={
+            !lastPlan
+              ? "cyan"
+              : lastPlan.status === "JOINTLY_VALID"
+              ? "green"
+              : lastPlan.status === "JOINTLY_VALID_SUBRANGE"
+              ? "amber"
+              : "red"
+          }
+          icon={Activity}
+        />
+        <KpiCard
+          label="Pre-Flight vs. Actual Tokens"
+          value={
+            lastPlan
+              ? `${lastPlan.accounting_gap?.preflight_vs_actual_pct >= 0 ? "+" : ""}${lastPlan.accounting_gap?.preflight_vs_actual_pct ?? 0}%`
+              : "–"
+          }
+          sub={
+            lastPlan
+              ? `${(lastPlan.accounting_gap?.provider_accounted_total ?? 0).toLocaleString()} reserved vs ${(lastPlan.accounting_gap?.actual_tokens_total ?? 0).toLocaleString()} actual`
+              : "Exposes max_output_tokens inflation"
+          }
+          badge={timingInfo ? timingInfo.split("·")[0].trim() : "O(log R)"}
+          tone="amber"
+          icon={Clock}
+        />
+      </div>
+
+      {/* Exact ThresholdFit Full-Width Input Card with Segmented Toggle & Full-Width Gradient CTA */}
+      <div className="card p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">Agent Workload Optimization Input</h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Unified <code>Job → [JobRequest]</code> model · common unit: <strong>AES</strong> (1 AES = 1 sandbox worker)
+            </p>
           </div>
-          {selectedProfile && <ConfidenceBadge confidence={selectedProfile.confidence} />}
+          <div className="inline-flex p-1 rounded-xl surface-subtle text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setSourceMode("mongo")}
+              className={`px-3 py-1.5 rounded-lg transition ${sourceMode === "mongo" ? "tf-gradient text-white" : "text-[var(--text-secondary)]"}`}
+            >
+              Mongo Trace
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceMode("inline")}
+              className={`px-3 py-1.5 rounded-lg transition ${sourceMode === "inline" ? "tf-gradient text-white" : "text-[var(--text-secondary)]"}`}
+            >
+              Inline Demo
+            </button>
+          </div>
         </div>
 
-        <div className="space-y-3 text-xs">
-          <label className="block space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Workload Trace</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <label className="block space-y-1.5 md:col-span-2">
+            <span className="font-semibold text-[var(--text-secondary)]">Saved Workload Trace</span>
             <select
               value={selectedTraceId}
+              disabled={sourceMode === "inline" || !dbConnected}
               onChange={(e) => onSelectTrace(e.target.value)}
-              className="w-full rounded-lg surface-subtle px-2.5 py-2 text-xs"
+              className="w-full tf-input px-3.5 py-2.5 text-sm disabled:opacity-60"
             >
-              {!dbConnected && <option value="">Built-in 6-Job Demo (DB offline)</option>}
+              {(sourceMode === "inline" || !dbConnected) && (
+                <option value="">Built-in 6-Job Demo Trace (Inline)</option>
+              )}
               {traces.map((t) => (
                 <option key={t.trace_id} value={t.trace_id}>
                   {t.name} ({t.request_count} reqs)
@@ -220,12 +307,12 @@ export default function PlannerTab({
             </select>
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Provider Profile</span>
+          <label className="block space-y-1.5 md:col-span-2">
+            <span className="font-semibold text-[var(--text-secondary)]">Versioned Provider Profile</span>
             <select
               value={profileId}
               onChange={(e) => setProfileId(e.target.value)}
-              className="w-full rounded-lg surface-subtle px-2.5 py-2 text-xs"
+              className="w-full tf-input px-3.5 py-2.5 text-sm"
             >
               {admissionProfiles.map((p) => (
                 <option key={p.profile_id} value={p.profile_id}>
@@ -235,350 +322,251 @@ export default function PlannerTab({
             </select>
           </label>
 
-          {selectedProfile && (
-            <div className="rounded-lg bg-blue-500/8 border border-blue-500/20 px-2.5 py-2 text-[11px] space-y-0.5">
-              <code className="font-mono font-semibold text-blue-600 dark:text-blue-300 block break-words">
-                {selectedProfile.formula_label}
-              </code>
-              <span className="text-[var(--text-secondary)] block leading-snug">{selectedProfile.notes}</span>
-            </div>
-          )}
+          <label className="block space-y-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">Model (RPM/PTU)</span>
+            <select value={model} onChange={(e) => setModel(e.target.value)} className="w-full tf-input px-3.5 py-2.5 text-sm">
+              {(ptuModels.length ? ptuModels : [{ model: "gpt-4o" }, { model: "gpt-4o-mini" }, { model: "o3-mini" }]).map((m) => (
+                <option key={m.model} value={m.model}>{m.model}</option>
+              ))}
+            </select>
+          </label>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="block space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Model</span>
-              <select value={model} onChange={(e) => setModel(e.target.value)} className="w-full rounded-lg surface-subtle px-2 py-2 text-xs">
-                {(ptuModels.length ? ptuModels : [{ model: "gpt-4o" }, { model: "gpt-4o-mini" }, { model: "o3-mini" }]).map((m) => (
-                  <option key={m.model} value={m.model}>{m.model}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                Burst <span className="normal-case">α</span>
-              </span>
-              <select value={alphaRatio} disabled={limiter !== "token_bucket"} onChange={(e) => setAlphaRatio(e.target.value)} className="w-full rounded-lg surface-subtle px-2 py-2 text-xs disabled:opacity-50">
-                <option value="1/1">1 / 1</option>
-                <option value="1/2">1 / 2</option>
-                <option value="1/4">1 / 4</option>
-              </select>
-            </label>
-          </div>
-
-          <label className="block space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Quota Limiter (Mode C)</span>
-            <select value={limiter} onChange={(e) => setLimiter(e.target.value)} className="w-full rounded-lg surface-subtle px-2.5 py-2 text-xs">
+          <label className="block space-y-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">Quota Limiter (Mode C)</span>
+            <select value={limiter} onChange={(e) => setLimiter(e.target.value)} className="w-full tf-input px-3.5 py-2.5 text-sm">
               <option value="sliding_window_strict_fifo">Strict-FIFO Sliding Window (C1)</option>
               <option value="token_bucket">Exact-Int Token Bucket (C2)</option>
             </select>
           </label>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="block space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">60s TPM Quota</span>
-              <input type="number" min="1" value={quotaTpm} onChange={(e) => setQuotaTpm(e.target.value)} className="w-full rounded-lg surface-subtle px-2.5 py-2 text-xs font-mono tabular-nums" />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                {selectedProfile?.rpm_coupled_to_tpm ? "RPM (Auto)" : "Fixed RPM"}
-              </span>
-              <input
-                type="number"
-                min="1"
-                disabled={selectedProfile?.rpm_coupled_to_tpm}
-                value={selectedProfile?.rpm_coupled_to_tpm ? "" : fixedRpm}
-                placeholder={selectedProfile?.rpm_coupled_to_tpm ? "Derived" : ""}
-                onChange={(e) => setFixedRpm(e.target.value)}
-                className="w-full rounded-lg surface-subtle px-2.5 py-2 text-xs font-mono tabular-nums disabled:opacity-50"
-              />
-            </label>
-          </div>
-
-          {suggestedQuota && suggestedQuota > Number(quotaTpm) && (
-            <div className="flex items-center justify-between text-[11px] rounded-lg bg-amber-500/10 border border-amber-500/25 px-2.5 py-1.5">
-              <span className="text-amber-700 dark:text-amber-300">
-                Suggested: <strong className="font-mono">{suggestedQuota.toLocaleString()}</strong> TPM
-              </span>
-              <button
-                type="button"
-                onClick={() => runPlan(suggestedQuota)}
-                className="font-bold text-blue-500 hover:underline"
-              >
-                Apply
-              </button>
-            </div>
-          )}
-
-          <label className="block space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Sandbox Cost ($/mo each)</span>
-            <input type="number" min="0" value={usdSandbox} onChange={(e) => setUsdSandbox(e.target.value)} className="w-full rounded-lg surface-subtle px-2.5 py-2 text-xs font-mono tabular-nums" />
+          <label className="block space-y-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">60s TPM Quota</span>
+            <input type="number" min="1" value={quotaTpm} onChange={(e) => setQuotaTpm(e.target.value)} className="w-full tf-input px-3.5 py-2.5 text-sm tabular-nums" />
           </label>
+
+          <label className="block space-y-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">
+              {selectedProfile?.rpm_coupled_to_tpm ? "RPM (Derived)" : "Fixed RPM (60s)"}
+            </span>
+            <input
+              type="number"
+              min="1"
+              disabled={selectedProfile?.rpm_coupled_to_tpm}
+              value={selectedProfile?.rpm_coupled_to_tpm ? "" : fixedRpm}
+              placeholder={selectedProfile?.rpm_coupled_to_tpm ? "Auto from TPM" : ""}
+              onChange={(e) => setFixedRpm(e.target.value)}
+              className="w-full tf-input px-3.5 py-2.5 text-sm tabular-nums disabled:opacity-60"
+            />
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">Burst Ratio (α)</span>
+            <select value={alphaRatio} disabled={limiter !== "token_bucket"} onChange={(e) => setAlphaRatio(e.target.value)} className="w-full tf-input px-3.5 py-2.5 text-sm disabled:opacity-60">
+              <option value="1/1">1 / 1 (full 60s)</option>
+              <option value="1/2">1 / 2 (30s)</option>
+              <option value="1/4">1 / 4 (15s)</option>
+            </select>
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">Sandbox Cost ($/mo each)</span>
+            <input type="number" min="0" value={usdSandbox} onChange={(e) => setUsdSandbox(e.target.value)} className="w-full tf-input px-3.5 py-2.5 text-sm tabular-nums" />
+          </label>
+
+          <div className="md:col-span-2 flex items-end">
+            {selectedProfile && (
+              <div className="w-full rounded-xl surface-subtle px-3.5 py-2.5 text-xs flex flex-wrap items-center gap-2">
+                <ConfidenceBadge confidence={selectedProfile.confidence} />
+                <code className="font-mono font-semibold">{selectedProfile.formula_label}</code>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="space-y-2 pt-1">
+        {suggestedQuota && suggestedQuota > Number(quotaTpm) && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2.5 text-xs flex items-center justify-between gap-3">
+            <span className="text-amber-800 dark:text-amber-200">
+              Suggested minimum paced quota to close the gap: <strong className="font-mono">{suggestedQuota.toLocaleString()} TPM</strong>
+            </span>
+            <button type="button" onClick={() => runPlan(suggestedQuota)} className="font-bold text-indigo-500 hover:underline shrink-0">
+              Apply &amp; Re-run
+            </button>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-3">
           <button
             type="button"
             disabled={loading}
             onClick={() => runPlan()}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 text-xs font-bold tracking-wide uppercase shadow-lg shadow-blue-900/25 disabled:opacity-60 transition"
+            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl tf-gradient text-white px-5 py-3 text-sm font-bold shadow-lg shadow-indigo-900/30 disabled:opacity-60 transition"
           >
-            <Play size={14} fill="currentColor" />
-            {loading ? "Solving…" : "Compute Safe Range"}
+            <Play size={15} fill="currentColor" />
+            {loading ? "Running AgentThrottleFit…" : "Run AgentThrottleFit Optimization"}
           </button>
           <button
             type="button"
             onClick={runPtuEstimator}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl surface-subtle hover:opacity-85 px-3 py-2 text-xs font-semibold"
+            className="inline-flex items-center justify-center gap-2 rounded-xl surface-subtle hover:opacity-85 px-4 py-3 text-sm font-semibold"
           >
-            <Sparkles size={13} className="text-blue-400" /> Azure PTU Estimator (Separate)
+            <Sparkles size={15} className="text-indigo-400" /> Azure PTU Estimator
           </button>
         </div>
+      </div>
 
-        {timingInfo && (
-          <div className="text-[10px] font-mono text-[var(--text-secondary)] text-center pt-1">
-            {timingInfo}
-          </div>
-        )}
-      </aside>
-
-      {/* Right Telemetry Canvas */}
-      <div className="flex-1 min-w-0 w-full space-y-4">
-        <ErrorBanner message={error} onDismiss={() => setError("")} />
-
-        {/* Status banner strip (Zoyla ERR / 200 pill vibe) */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h1 className="text-lg font-bold tracking-tight uppercase">Safe Range Overview</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Common unit: <strong>AES</strong> (1 AES = 1 sandbox worker) · Deterministic replay before launch
-            </p>
-          </div>
-          {lastPlan && (
-            <div className="flex flex-wrap items-center gap-2">
+      {/* Results Sections */}
+      {lastPlan && (
+        <>
+          <div className="card p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold">Safe Operating Range &amp; Joint Combined Replay</h2>
               <StatusBadge status={lastPlan.status} />
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-subtle text-[11px] font-mono">
-                <CheckCircle2 size={12} className="text-emerald-500" />
-                {lastPlan.job_count} jobs · {lastPlan.request_count} reqs
-              </span>
             </div>
-          )}
-        </div>
-
-        {!lastPlan ? (
-          <div className="card grid-backdrop p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-500 flex items-center justify-center mx-auto">
-              <Zap size={24} />
-            </div>
-            <div className="text-base font-bold">Ready to replay your agent workload</div>
-            <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
-              Pick a trace and provider semantics on the left rail, then hit <strong>Compute Safe Range</strong> to run Modes A, B, and the mandatory Joint Combined Replay.
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* 4 Guardian-style KPI cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <KpiCard
-                label="C_min · FIFO"
-                value={lastPlan.c_min_aes ?? "INF"}
-                sub={lastPlan.mode_a?.naive_underestimates ? `Naive ceil/T=${lastPlan.mode_a.naive_lower_bound_aes} underestimates` : "FIFO worker heap"}
-                tone={lastPlan.c_min_aes === null ? "red" : "blue"}
-                icon={Cpu}
-                barPct={lastPlan.c_min_aes ? (lastPlan.c_min_aes / Math.max(1, lastPlan.job_count)) * 100 : 100}
-              />
-              <KpiCard
-                label="C_max · Ceil"
-                value={lastPlan.c_max_aes ?? "–"}
-                sub="Unshifted envelope"
-                tone="amber"
-                icon={Layers}
-                barPct={lastPlan.c_max_aes ? (lastPlan.c_max_aes / Math.max(1, lastPlan.job_count)) * 100 : 20}
-              />
-              <KpiCard
-                label="Recommended"
-                value={lastPlan.recommended_aes ?? "–"}
-                sub={lastPlan.cost_summary ? `Saves ${lastPlan.cost_summary.sandboxes_saved_vs_peak} ($${lastPlan.cost_summary.monthly_usd_saved_sandboxes}/mo)` : ""}
-                tone={lastPlan.status === "JOINTLY_VALID" ? "green" : lastPlan.status === "JOINTLY_VALID_SUBRANGE" ? "amber" : "red"}
-                icon={ShieldAlert}
-                barPct={lastPlan.recommended_aes ? (lastPlan.recommended_aes / Math.max(1, lastPlan.job_count)) * 100 : 15}
-              />
-              <KpiCard
-                label="Quota Bloat"
-                value={`${lastPlan.accounting_gap?.preflight_vs_actual_pct >= 0 ? "+" : ""}${lastPlan.accounting_gap?.preflight_vs_actual_pct ?? 0}%`}
-                sub={`${(lastPlan.accounting_gap?.provider_accounted_total ?? 0).toLocaleString()} vs ${(lastPlan.accounting_gap?.actual_tokens_total ?? 0).toLocaleString()} tok`}
-                tone="violet"
-                icon={Zap}
-                barPct={Math.min(100, Math.abs(lastPlan.accounting_gap?.preflight_vs_actual_pct ?? 10))}
-              />
-            </div>
-
-            {/* Zoyla 2x2 Telemetry Grid ABOVE the fold */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Tile 1: Safe Operating Range & Joint Replay */}
-              <div className="card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-1 h-4 rounded-full bg-emerald-500" />
-                    <h2 className="text-xs font-bold uppercase tracking-wider">Safe Operating Range</h2>
-                  </div>
-                  <span className="text-[10px] font-mono text-[var(--text-secondary)]">JOINT REPLAY</span>
-                </div>
-                <SafeRangeBar
-                  cMin={lastPlan.c_min_aes}
-                  cMax={lastPlan.c_max_aes}
-                  recommended={lastPlan.recommended_aes}
-                  totalJobs={lastPlan.job_count}
-                />
-                {lastPlan.joint_replay?.note && (
-                  <div className="rounded-lg surface-subtle px-3 py-2 text-[11px] text-[var(--text-secondary)]">
-                    {lastPlan.joint_replay.note}
-                  </div>
-                )}
-                {lastPlan.reason && (
-                  <div className="rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-[11px] text-rose-700 dark:text-rose-300 flex items-center gap-2">
-                    <AlertTriangle size={13} className="shrink-0" /> {lastPlan.reason}
-                  </div>
-                )}
-              </div>
-
-              {/* Tile 2: Pre-flight vs Actual Tokens */}
-              <div className="card p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-1 h-4 rounded-full bg-amber-500" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider">Actual vs. Provider Reserved Tokens</h2>
-                </div>
-                <div className="h-36">
-                  <Bar
-                    data={tokenChart}
-                    options={{
-                      indexAxis: "y",
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: { legend: { display: false } },
-                      scales: {
-                        x: { ticks: { color: chartText }, grid: { color: chartGrid } },
-                        y: { ticks: { color: chartText }, grid: { display: false } },
-                      },
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Tile 3: Search Probes Comparison */}
-              <div className="card p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-1 h-4 rounded-full bg-blue-500" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider">Feasibility Calls (A / B / C vs Linear)</h2>
-                </div>
-                <div className="h-40">
-                  <Bar
-                    data={probeChart}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: { legend: { display: false } },
-                      scales: {
-                        x: { ticks: { color: chartText, font: { size: 10 } }, grid: { display: false } },
-                        y: { ticks: { color: chartText }, grid: { color: chartGrid } },
-                      },
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Tile 4: Instant What-If Sandbox */}
-              <div className="card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-1 h-4 rounded-full bg-violet-500" />
-                    <h2 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                      <Sliders size={13} /> Instant What-If Sandbox
-                    </h2>
-                  </div>
-                  <button type="button" onClick={handleServerWhatIf} className="text-[11px] font-semibold text-blue-500 hover:underline">
-                    Sync Python
-                  </button>
-                </div>
-                {lastPlan.what_if_jobs ? (
-                  <div className="space-y-3 text-xs">
-                    <label className="block space-y-1">
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-secondary)]">max_output_tokens override</span>
-                        <strong className="font-mono tabular-nums">{whatIfMaxOut}</strong>
-                      </div>
-                      <input type="range" min="128" max="8192" step="128" value={whatIfMaxOut} onChange={(e) => setWhatIfMaxOut(e.target.value)} className="w-full accent-blue-500" />
-                    </label>
-                    <label className="block space-y-1">
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-secondary)]">Quota TPM</span>
-                        <strong className="font-mono tabular-nums">{Number(whatIfQuota).toLocaleString()}</strong>
-                      </div>
-                      <input type="range" min="1000" max="100000" step="1000" value={whatIfQuota} onChange={(e) => setWhatIfQuota(e.target.value)} className="w-full accent-blue-500" />
-                    </label>
-                    <div className={`rounded-lg px-3 py-2 flex items-center justify-between border font-mono text-[11px] ${
-                      instantWhatIf?.feasible
-                        ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
-                        : "bg-rose-500/10 border-rose-500/35 text-rose-700 dark:text-rose-300"
-                    }`}>
-                      <span>C_min = {instantWhatIf?.c_min ?? "INF"} AES</span>
-                      <strong>{instantWhatIf?.feasible ? "✓ PASSES JOINT REPLAY" : "✕ MISSES DEADLINE"}</strong>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-xs text-[var(--text-secondary)]">
-                    Trace exceeds 1,000 events — use <strong>Sync Python</strong> for server-side What-If.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {lastPlan.gap_analysis && (
-              <div className="card p-4 space-y-3 border-amber-500/35">
-                <div className="flex items-center gap-2">
-                  <span className="w-1 h-4 rounded-full bg-amber-500" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider">Split Gap-Closing Quotas</h2>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-lg surface-subtle p-3 space-y-1">
-                    <div className="text-[10px] font-bold uppercase text-[var(--text-secondary)]">Q_min_envelope (Closed-Form Mode B Inverse)</div>
-                    <div className="text-lg font-bold font-mono tabular-nums">
-                      {lastPlan.gap_analysis.q_min_envelope?.q_min_envelope_tpm?.toLocaleString() ?? "RPM-Blocked"} TPM
-                    </div>
-                    <div className="text-[var(--text-secondary)]">{lastPlan.gap_analysis.q_min_envelope?.label}</div>
-                  </div>
-                  <div className="rounded-lg surface-subtle p-3 space-y-1">
-                    <div className="text-[10px] font-bold uppercase text-[var(--text-secondary)]">
-                      Q_min_paced (Mode C · {lastPlan.gap_analysis.q_min_paced_status})
-                    </div>
-                    <div className="text-lg font-bold font-mono tabular-nums">
-                      {lastPlan.gap_analysis.q_min_paced_tpm?.toLocaleString() ?? "INFEASIBLE"} TPM
-                    </div>
-                    <div className="text-[var(--text-secondary)]">{lastPlan.gap_analysis.q_min_paced_label || lastPlan.mode_c?.reason}</div>
-                  </div>
-                </div>
+            <SafeRangeBar
+              cMin={lastPlan.c_min_aes}
+              cMax={lastPlan.c_max_aes}
+              recommended={lastPlan.recommended_aes}
+              totalJobs={lastPlan.job_count}
+            />
+            {lastPlan.joint_replay?.note && (
+              <div className="rounded-xl surface-subtle px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                {lastPlan.joint_replay.note}
               </div>
             )}
-          </>
-        )}
-
-        {ptuResult && (
-          <div className="card p-4 space-y-2 border-blue-500/35">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="text-xs font-bold uppercase tracking-wider">
-                Separate Azure PTU Estimator (<code>model_specific_ptu_estimator</code>)
+            {lastPlan.reason && (
+              <div className="rounded-xl bg-rose-500/10 border border-rose-500/35 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0" /> {lastPlan.reason}
               </div>
-              <ConfidenceBadge confidence={ptuResult.confidence} />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="card p-5 space-y-3">
+              <h3 className="text-sm font-bold">Actual vs. Provider Reserved Tokens</h3>
+              <div className="h-44">
+                <Bar
+                  data={tokenChart}
+                  options={{
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                      x: { ticks: { color: chartText }, grid: { color: chartGrid } },
+                      y: { ticks: { color: chartText }, grid: { display: false } },
+                    },
+                  }}
+                />
+              </div>
             </div>
-            <p className="text-[11px] text-[var(--text-secondary)]">{ptuResult.disclaimer}</p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs font-mono">
-              <div className="surface-subtle rounded-lg p-2.5">Model: <strong>{ptuResult.model}</strong></div>
-              <div className="surface-subtle rounded-lg p-2.5">PTUs: <strong className="text-blue-500">{ptuResult.recommended_ptu}</strong></div>
-              <div className="surface-subtle rounded-lg p-2.5">Norm/min: <strong>{ptuResult.normalized_tokens_per_min}</strong></div>
-              <div className="surface-subtle rounded-lg p-2.5">Est./mo: <strong>${ptuResult.estimated_monthly_usd.toLocaleString()}</strong></div>
+
+            <div className="card p-5 space-y-3">
+              <h3 className="text-sm font-bold">Feasibility Calls (A / B / C vs. Linear)</h3>
+              <div className="h-44">
+                <Bar
+                  data={probeChart}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                      x: { ticks: { color: chartText, font: { size: 11 } }, grid: { display: false } },
+                      y: { ticks: { color: chartText }, grid: { color: chartGrid } },
+                    },
+                  }}
+                />
+              </div>
             </div>
           </div>
-        )}
-      </div>
+
+          {lastPlan.gap_analysis && (
+            <div className="card p-6 space-y-3 border-amber-500/40">
+              <h3 className="text-base font-bold flex items-center gap-2">
+                <Layers size={16} className="text-amber-400" /> Split Gap-Closing Quotas
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div className="rounded-xl surface-subtle p-4 space-y-1">
+                  <div className="text-[11px] font-bold uppercase text-[var(--text-secondary)]">
+                    Q_min_envelope (Closed-Form Mode B Inverse)
+                  </div>
+                  <div className="text-2xl font-bold tabular-nums">
+                    {lastPlan.gap_analysis.q_min_envelope?.q_min_envelope_tpm?.toLocaleString() ?? "RPM-Blocked"} TPM
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    {lastPlan.gap_analysis.q_min_envelope?.label}
+                  </div>
+                </div>
+                <div className="rounded-xl surface-subtle p-4 space-y-1">
+                  <div className="text-[11px] font-bold uppercase text-[var(--text-secondary)]">
+                    Q_min_paced (Mode C · {lastPlan.gap_analysis.q_min_paced_status})
+                  </div>
+                  <div className="text-2xl font-bold tabular-nums">
+                    {lastPlan.gap_analysis.q_min_paced_tpm?.toLocaleString() ?? "INFEASIBLE"} TPM
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    {lastPlan.gap_analysis.q_min_paced_label || lastPlan.mode_c?.reason}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {lastPlan.what_if_jobs && (
+            <div className="card p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-bold flex items-center gap-2">
+                  <Sliders size={16} className="text-indigo-400" /> Instant What-If Sandbox
+                </h3>
+                <button type="button" onClick={handleServerWhatIf} className="text-xs font-semibold text-indigo-500 hover:underline">
+                  Sync with Python API
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-center text-xs">
+                <label className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-secondary)]">max_output_tokens override</span>
+                    <strong className="tabular-nums font-mono">{whatIfMaxOut}</strong>
+                  </div>
+                  <input type="range" min="128" max="8192" step="128" value={whatIfMaxOut} onChange={(e) => setWhatIfMaxOut(e.target.value)} className="w-full accent-indigo-500" />
+                </label>
+                <label className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-secondary)]">Quota TPM</span>
+                    <strong className="tabular-nums font-mono">{Number(whatIfQuota).toLocaleString()}</strong>
+                  </div>
+                  <input type="range" min="1000" max="100000" step="1000" value={whatIfQuota} onChange={(e) => setWhatIfQuota(e.target.value)} className="w-full accent-indigo-500" />
+                </label>
+                <div className={`rounded-xl px-4 py-3 flex items-center justify-between border font-semibold ${
+                  instantWhatIf?.feasible
+                    ? "bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
+                    : "bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-300"
+                }`}>
+                  <span>C_min = {instantWhatIf?.c_min ?? "INF"} AES</span>
+                  <span>{instantWhatIf?.feasible ? "PASSES" : "MISSES SLA"}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {ptuResult && (
+        <div className="card p-6 space-y-3 border-indigo-500/40">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h3 className="text-base font-bold">
+              Separate Azure PTU Capacity Estimator (<code>model_specific_ptu_estimator</code>)
+            </h3>
+            <ConfidenceBadge confidence={ptuResult.confidence} />
+          </div>
+          <p className="text-xs text-[var(--text-secondary)]">{ptuResult.disclaimer}</p>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
+            <div className="surface-subtle rounded-xl p-3">Model: <strong>{ptuResult.model}</strong></div>
+            <div className="surface-subtle rounded-xl p-3">PTUs: <strong className="text-indigo-400">{ptuResult.recommended_ptu}</strong></div>
+            <div className="surface-subtle rounded-xl p-3">Norm/min: <strong>{ptuResult.normalized_tokens_per_min}</strong></div>
+            <div className="surface-subtle rounded-xl p-3">Est./mo: <strong>${ptuResult.estimated_monthly_usd.toLocaleString()}</strong></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,15 @@
 import React, { Suspense, lazy, useEffect, useState } from "react";
-import { Activity, BarChart3, Cpu, Database, FlaskConical, Gauge, GitBranch } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  Gauge,
+  ShieldCheck,
+  TrendingUp,
+} from "lucide-react";
 import { apiFetch } from "./api/client.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { TopBar } from "./components/TopBar.jsx";
@@ -13,23 +23,18 @@ const DatasetsDocsTab = lazy(() => import("./tabs/DatasetsDocsTab.jsx"));
 
 const NAV_GROUPS = [
   {
-    heading: "CONSOLE",
+    heading: "MAIN",
     items: [
-      { id: "planner", label: "Safe Range Planner", icon: Gauge },
-      { id: "replay", label: "Trace Waterfall", icon: Activity },
+      { id: "planner", label: "Optimizer", sub: "Live AES Planner", icon: Gauge },
+      { id: "replay", label: "Trace Waterfall", sub: "Lanes & 429 Waits", icon: Activity },
+      { id: "trace", label: "Algorithm Trace", sub: "Time-Travel & Race", icon: TrendingUp },
+      { id: "benchmarks", label: "Benchmarks", sub: "50k × 1M Proof", icon: BarChart3 },
+      { id: "edge-cases", label: "Edge Case Lab", sub: "Presets & Fuzz", icon: ShieldCheck },
     ],
   },
   {
-    heading: "VERIFICATION",
-    items: [
-      { id: "trace", label: "Algorithm Trace", icon: GitBranch },
-      { id: "benchmarks", label: "Benchmarks", icon: BarChart3 },
-      { id: "edge-cases", label: "Edge Cases & Proofs", icon: FlaskConical },
-    ],
-  },
-  {
-    heading: "DATA & DOCS",
-    items: [{ id: "datasets", label: "Datasets & History", icon: Database }],
+    heading: "DATA & ANALYSIS",
+    items: [{ id: "datasets", label: "Datasets & History", sub: "MongoDB & CSV", icon: Database }],
   },
 ];
 
@@ -38,6 +43,7 @@ const ALL_TABS = NAV_GROUPS.flatMap((g) => g.items);
 export default function App() {
   const [dark, toggleTheme] = useTheme();
   const [activeTab, setActiveTab] = useState("planner");
+  const [collapsed, setCollapsed] = useState(false);
   const [health, setHealth] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [ptuModels, setPtuModels] = useState([]);
@@ -61,7 +67,7 @@ export default function App() {
       setProfiles(data.profiles || []);
       setPtuModels(data.ptu_models || []);
     } catch {
-      /* handled in tab banners */
+      /* handled in tabs */
     }
   };
 
@@ -81,70 +87,115 @@ export default function App() {
     refreshCatalog();
   }, []);
 
-  const activeLabel = ALL_TABS.find((t) => t.id === activeTab)?.label || "Planner";
+  const activeLabel = ALL_TABS.find((t) => t.id === activeTab)?.label || "Optimizer";
   const dbConnected = !!health?.db?.connected;
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-app)]">
-      {/* Persistent dark obsidian command sidebar (Guardian-inspired, complements ThresholdFit light style) */}
-      <aside className="hidden lg:flex w-60 shrink-0 flex-col justify-between bg-[var(--bg-sidebar)] text-slate-200 border-r border-slate-800/80 sticky top-0 h-screen p-3.5">
-        <div className="space-y-6">
-          <div className="flex items-center gap-2.5 px-2 pt-1">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-900/40 shrink-0">
-              <Cpu size={17} />
+      {/* Exact ThresholdFit-style sidebar (sky->indigo logo, title+subtitle items, indigo->violet active pill, collapse chevron) */}
+      <aside
+        className={`hidden lg:flex shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-color)] sticky top-0 h-screen transition-all duration-200 ${
+          collapsed ? "w-20" : "w-64"
+        }`}
+      >
+        <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-color)]/60">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl tf-logo-gradient text-white flex items-center justify-center shadow-lg shadow-indigo-900/30 shrink-0">
+              <TrendingUp size={20} strokeWidth={2.4} />
             </div>
-            <div className="min-w-0">
-              <div className="font-bold text-sm tracking-wide text-white leading-none">AGENTTHROTTLE</div>
-              <div className="text-[10px] tracking-[0.18em] text-blue-400 font-semibold mt-1">FIT · AES CONSOLE</div>
-            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="font-bold text-[15px] tracking-tight text-[var(--text-primary)] leading-tight truncate">
+                  AgentThrottleFit
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                  Binary Search on Answer
+                </div>
+              </div>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] shrink-0"
+          >
+            {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+          </button>
+        </div>
 
-          <nav className="space-y-5">
-            {NAV_GROUPS.map((group) => (
-              <div key={group.heading} className="space-y-1">
-                <div className="px-2.5 text-[10px] font-bold tracking-[0.16em] text-slate-500 mb-1.5">
+        <nav className="flex-1 overflow-y-auto p-3 space-y-5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading} className="space-y-1">
+              {!collapsed && (
+                <div className="px-3 pb-1 text-[10px] font-bold tracking-[0.14em] text-[var(--text-secondary)]/75">
                   {group.heading}
                 </div>
-                {group.items.map(({ id, label, icon: Icon }) => {
-                  const active = activeTab === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setActiveTab(id)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition border ${
-                        active
-                          ? "bg-blue-600/20 text-blue-300 border-blue-500/40 shadow-sm"
-                          : "border-transparent text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
-                      }`}
-                    >
-                      <Icon size={15} className={active ? "text-blue-400" : ""} />
-                      <span className="truncate">{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
-        </div>
+              )}
+              {group.items.map(({ id, label, sub, icon: Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    title={collapsed ? `${label} — ${sub}` : undefined}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition ${
+                      active
+                        ? "tf-gradient text-white shadow-lg shadow-indigo-900/35"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Icon size={18} className="shrink-0" />
+                    {!collapsed && (
+                      <div className="min-w-0">
+                        <div className={`text-sm font-semibold leading-tight truncate ${active ? "text-white" : "text-[var(--text-primary)]"}`}>
+                          {label}
+                        </div>
+                        <div className={`text-[11px] truncate ${active ? "text-indigo-100" : "text-[var(--text-secondary)]"}`}>
+                          {sub}
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
 
-        {/* Live Engine Sync card pinned at bottom (Guardian-inspired) */}
-        <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-1.5 text-[11px]">
-          <div className="flex items-center gap-2 font-bold tracking-wider uppercase text-slate-200">
-            <span className={`w-2 h-2 rounded-full ${dbConnected ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-amber-400"}`} />
-            <span>{dbConnected ? "ENGINE SYNCED" : "LOCAL SOLVER"}</span>
+          <div className="space-y-1">
+            {!collapsed && (
+              <div className="px-3 pb-1 text-[10px] font-bold tracking-[0.14em] text-[var(--text-secondary)]/75">
+                LEARN
+              </div>
+            )}
+            <a
+              href="/docs"
+              target="_blank"
+              rel="noreferrer"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition"
+            >
+              <BookOpen size={18} className="shrink-0" />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold leading-tight text-[var(--text-primary)]">Docs &amp; API</div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">Concepts &amp; /docs</div>
+                </div>
+              )}
+            </a>
           </div>
-          <div className="flex justify-between text-slate-400 font-mono">
-            <span>{dbConnected ? health.db.mode.toUpperCase() : "DB: OFF"}</span>
-            <span className="text-emerald-400">{dbConnected ? `${health.db.ping_ms ?? "–"} ms` : "v1.0.0"}</span>
-          </div>
-          <div className="text-[10px] text-slate-500">Pure Python · Zero Docker</div>
-        </div>
+        </nav>
       </aside>
 
-      {/* Main area */}
+      {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <TopBar health={health} dark={dark} onToggleTheme={toggleTheme} activeTabLabel={activeLabel} />
+        <TopBar
+          health={health}
+          dark={dark}
+          onToggleTheme={toggleTheme}
+          activeTabLabel={activeLabel}
+          profileLabel={lastPlan?.provider?.display_name}
+        />
 
         {/* Mobile horizontal tab strip */}
         <div className="lg:hidden flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1">
@@ -153,10 +204,8 @@ export default function App() {
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border ${
-                activeTab === id
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : "surface-subtle text-[var(--text-secondary)]"
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap ${
+                activeTab === id ? "tf-gradient text-white" : "surface-subtle text-[var(--text-secondary)]"
               }`}
             >
               {label}
@@ -164,8 +213,8 @@ export default function App() {
           ))}
         </div>
 
-        <main className="flex-1 p-4 md:p-5 max-w-[1440px] w-full mx-auto">
-          <Suspense fallback={<div className="card p-6 text-sm text-[var(--text-secondary)]">Loading module…</div>}>
+        <main className="flex-1 p-5 md:p-7 max-w-[1320px] w-full mx-auto space-y-5">
+          <Suspense fallback={<div className="card p-6 text-sm text-[var(--text-secondary)]">Loading…</div>}>
             {activeTab === "planner" && (
               <PlannerTab
                 profiles={profiles}

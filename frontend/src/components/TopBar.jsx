@@ -1,44 +1,71 @@
 import React, { useState } from "react";
-import { Activity, Database, Moon, Sun } from "lucide-react";
+import { Database, Moon, Settings, Sun } from "lucide-react";
 
-export function TopBar({ health, dark, onToggleTheme, activeTabLabel, onQuickDocs }) {
+/** Exact ThresholdFit TopBar: bold title left; DB pill + amber theme toggle + Settings popover right. */
+export function TopBar({ health, dark, onToggleTheme, activeTabLabel, profileLabel }) {
   const [open, setOpen] = useState(false);
   const db = health?.db;
   const connected = db?.connected;
+  const dbText = !health
+    ? "Checking…"
+    : connected
+    ? `${db.mode === "atlas" ? "Atlas" : "Local"} · ${db.ping_ms ?? "–"} ms`
+    : "DB Offline";
 
   return (
-    <header className="sticky top-0 z-20 h-13 border-b border-[var(--border-color)] bg-[var(--bg-surface)]/90 backdrop-blur px-4 md:px-5 flex items-center justify-between gap-3">
-      {/* Left status telemetry pills (Guardian-inspired) */}
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="lg:hidden font-bold text-sm tracking-tight mr-1">AgentThrottleFit</span>
-        <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md surface-subtle text-[11px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
-          <Activity size={12} className="text-blue-500" />
-          <span>{activeTabLabel}</span>
-        </span>
-        <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md surface-subtle text-[11px] font-mono text-[var(--text-secondary)]">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-          <span>SOLVER v{health?.solver_version || "1.0.0"}</span>
-        </span>
+    <header className="sticky top-0 z-20 h-16 border-b border-[var(--border-color)] bg-[var(--bg-app)]/95 backdrop-blur px-5 md:px-7 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <h1 className="text-lg md:text-xl font-bold tracking-tight text-[var(--text-primary)] truncate">
+          {activeTabLabel}
+        </h1>
       </div>
 
-      {/* Right actions */}
-      <div className="flex items-center gap-2 shrink-0 relative">
+      <div className="flex items-center gap-2.5 shrink-0 relative">
+        {profileLabel && (
+          <span className="hidden xl:inline-flex items-center px-3 py-1.5 rounded-xl surface-subtle text-xs font-medium text-[var(--text-secondary)] whitespace-nowrap">
+            {profileLabel}
+          </span>
+        )}
+
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-mono uppercase tracking-wide whitespace-nowrap ${
+          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap ${
             connected
               ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
               : "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
           }`}
         >
-          <Database size={12} />
-          <span>{!health ? "CHECKING" : connected ? `${db.mode} ${db.ping_ms ?? "–"}ms` : "DB OFFLINE"}</span>
+          <span className={`w-2 h-2 rounded-full ${connected ? "bg-emerald-400" : "bg-amber-400"}`} />
+          <Database size={13} />
+          <span>{dbText}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          title="Toggle light/dark theme"
+          className={`w-9 h-9 rounded-xl border flex items-center justify-center transition ${
+            dark
+              ? "border-amber-500/50 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
+              : "border-[var(--border-color)] bg-[var(--bg-surface)] text-indigo-600 hover:opacity-80"
+          }`}
+        >
+          {dark ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          title="Engine & database settings"
+          className="w-9 h-9 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] text-[var(--text-secondary)] flex items-center justify-center hover:opacity-80"
+        >
+          <Settings size={16} />
         </button>
 
         {open && (
-          <div className="absolute right-10 top-9 w-72 card p-3 text-xs space-y-1.5 shadow-xl z-30">
-            <div className="font-semibold text-[var(--text-primary)]">Engine &amp; Database Telemetry</div>
+          <div className="absolute right-0 top-12 w-72 card p-4 text-xs space-y-1.5 shadow-xl z-30">
+            <div className="font-semibold text-sm text-[var(--text-primary)]">Engine &amp; DB Details</div>
             <div>Solver Version: <code className="font-mono">{health?.solver_version || "–"}</code></div>
             <div>Environment: <code className="font-mono">{health?.env || "–"}</code></div>
             <div>Database: <code className="font-mono">{db?.db_name || "–"}</code></div>
@@ -47,25 +74,6 @@ export function TopBar({ health, dark, onToggleTheme, activeTabLabel, onQuickDoc
             {db?.error && <div className="text-rose-500 pt-1">{db.error}</div>}
           </div>
         )}
-
-        <a
-          href="/docs"
-          target="_blank"
-          rel="noreferrer"
-          onClick={onQuickDocs}
-          className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-md surface-subtle text-[11px] font-semibold hover:opacity-85"
-        >
-          API Docs
-        </a>
-
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          title="Toggle light/dark theme"
-          className="w-8 h-8 rounded-md surface-subtle flex items-center justify-center hover:opacity-80"
-        >
-          {dark ? <Sun size={14} /> : <Moon size={14} />}
-        </button>
       </div>
     </header>
   );

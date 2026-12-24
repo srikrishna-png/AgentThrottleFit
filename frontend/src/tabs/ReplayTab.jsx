@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 
 const LANE_COLORS = [
-  "bg-blue-500",
-  "bg-emerald-500",
-  "bg-violet-500",
-  "bg-cyan-500",
-  "bg-pink-500",
   "bg-indigo-500",
+  "bg-violet-500",
+  "bg-emerald-500",
+  "bg-cyan-500",
+  "bg-blue-500",
+  "bg-pink-500",
 ];
 
 /** True horizontal Trace Waterfall Gantt (inspired by distributed-trace visualizer). */

@@ -78,8 +78,8 @@ export default function AlgoTraceTab({ lastPlan }) {
               key={m}
               type="button"
               onClick={() => setSelectedMode(m)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-                selectedMode === m ? "bg-blue-600 text-white border-blue-600" : "surface-subtle"
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                selectedMode === m ? "tf-gradient text-white border-transparent" : "surface-subtle"
               }`}
             >
               {m === "mode_a" ? "Mode A (min)" : m === "mode_b" ? "Mode B (max)" : "Mode C (quota)"}
@@ -99,7 +99,7 @@ export default function AlgoTraceTab({ lastPlan }) {
           <div className="card p-5 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => setStepIdx((i) => Math.max(0, i - 1))} className="p-2 rounded-lg surface-subtle"><SkipBack size={15} /></button>
-              <button type="button" onClick={() => setPlaying((p) => !p)} className="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+              <button type="button" onClick={() => setPlaying((p) => !p)} className="px-3.5 py-2 rounded-xl tf-gradient text-white text-xs font-semibold inline-flex items-center gap-1.5">
                 {playing ? <Pause size={14} /> : <Play size={14} />}
                 {playing ? "Pause" : "Play"}
               </button>

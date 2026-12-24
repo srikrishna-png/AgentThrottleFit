@@ -110,7 +110,7 @@ export default function DatasetsDocsTab({ traces, onRefreshTraces, onSelectTrace
             <ExternalLink size={13} /> OpenAPI /docs
           </a>
           {dbConnected && (
-            <button type="button" onClick={handleSeed} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 text-white px-3 py-1.5 text-xs font-semibold">
+            <button type="button" onClick={handleSeed} className="inline-flex items-center gap-1.5 rounded-xl tf-gradient text-white px-3.5 py-2 text-xs font-semibold">
               <Plus size={13} /> Seed Demo Traces
             </button>
           )}
@@ -145,7 +145,7 @@ export default function DatasetsDocsTab({ traces, onRefreshTraces, onSelectTrace
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <button type="button" onClick={handleGenerate} className="rounded-lg bg-blue-600 text-white px-4 py-2 text-xs font-semibold">Generate &amp; Save</button>
+                <button type="button" onClick={handleGenerate} className="rounded-xl tf-gradient text-white px-4 py-2 text-xs font-semibold">Generate &amp; Save</button>
                 <label className="inline-flex items-center gap-1.5 rounded-lg surface-subtle px-3 py-2 text-xs font-semibold cursor-pointer">
                   <Upload size={13} /> Upload CSV/JSON
                   <input type="file" accept=".json,.csv" onChange={handleUpload} className="hidden" />
