@@ -39,6 +39,7 @@ class PlanRequest(BaseModel):
     max_inflight_requests: int = Field(default=1, ge=1)
     usd_per_sandbox_month: float = Field(default=15.0, ge=0.0)
     usd_per_1k_tpm_month: float = Field(default=0.0, ge=0.0)
+    max_output_tokens_override: int | None = Field(default=None, ge=0)
     persist_run: bool = True
     include_schedules: bool = True
 
@@ -87,6 +88,28 @@ def _run_plan_core(req: PlanRequest, response: Response, *, jobs_override: list[
             trace_id, trace_name, jobs, db_ms = (req.trace_id or "what-if", "What-If Trace", jobs_override, 0.0)
         else:
             trace_id, trace_name, jobs, db_ms = _resolve_jobs(req, req.provider_profile)
+
+        if req.max_output_tokens_override is not None and jobs_override is None:
+            patched_jobs: list[Job] = []
+            for j in jobs:
+                new_reqs = []
+                for r in j.requests:
+                    d = r.to_dict()
+                    d["max_output_tokens"] = req.max_output_tokens_override
+                    new_reqs.append(d)
+                patched_jobs.append(
+                    Job.from_dict(
+                        {
+                            "job_id": j.job_id,
+                            "agent_id": j.agent_id,
+                            "arrival_ms": j.arrival_ms,
+                            "deadline_ms": j.deadline_ms,
+                            "post_compute_ms": j.post_compute_ms,
+                            "requests": new_reqs,
+                        }
+                    )
+                )
+            jobs = patched_jobs
 
         result = plan_safe_range(
             jobs,
@@ -174,6 +197,77 @@ def what_if(req: WhatIfOverride, response: Response) -> dict[str, Any]:
             )
         )
     return _run_plan_core(req, response, jobs_override=modified, persist=False)
+
+
+@router.post("/compare-providers")
+def compare_providers(req: PlanRequest) -> dict[str, Any]:
+    """Run all 4 admission/consumption profiles + separate PTU estimator on the exact same workload."""
+    try:
+        _, trace_name, jobs, _ = _resolve_jobs(req, "compare_all")
+        if req.max_output_tokens_override is not None:
+            jobs = [
+                Job.from_dict(
+                    {
+                        "job_id": j.job_id,
+                        "agent_id": j.agent_id,
+                        "arrival_ms": j.arrival_ms,
+                        "deadline_ms": j.deadline_ms,
+                        "post_compute_ms": j.post_compute_ms,
+                        "requests": [
+                            {**r.to_dict(), "max_output_tokens": req.max_output_tokens_override}
+                            for r in j.requests
+                        ],
+                    }
+                )
+                for j in jobs
+            ]
+        # Keep full replay (no early exit) for interactive traces so 429 wait counts match /api/plan exactly
+        full_replay = sum(len(j.requests) for j in jobs) <= 2_000
+        rows = []
+        for pid in (
+            "actual_usage_baseline",
+            "openai_preflight",
+            "azure_payg_predeploy_plan",
+            "azure_payg_foundry_consumption",
+        ):
+            fixed_rpm = req.fixed_rpm if pid in {"openai_preflight", "actual_usage_baseline"} else None
+            if pid in {"openai_preflight", "actual_usage_baseline"} and fixed_rpm is None:
+                fixed_rpm = 60
+            res = plan_safe_range(
+                jobs,
+                profile_id=pid,
+                quota_tpm=req.quota_tpm,
+                fixed_rpm=fixed_rpm,
+                model=req.model,
+                limiter=req.limiter,
+                alpha_num=req.alpha_num,
+                alpha_den=req.alpha_den,
+                include_schedules=full_replay,
+            )
+            jr = res.get("joint_replay") or {}
+            rows.append(
+                {
+                    "profile_id": pid,
+                    "display_name": res["provider"]["display_name"],
+                    "version": res["provider"]["version"],
+                    "confidence": res["provider"]["confidence"],
+                    "role": res["provider"]["role"],
+                    "formula_label": res["provider"]["formula_label"],
+                    "status": res["status"],
+                    "reserved_tokens": res["accounting_gap"]["provider_accounted_total"],
+                    "actual_tokens": res["accounting_gap"]["actual_tokens_total"],
+                    "inflation_pct": res["accounting_gap"]["preflight_vs_actual_pct"],
+                    "c_min_aes": res["c_min_aes"],
+                    "c_max_aes": res["c_max_aes"],
+                    "throttled_requests": jr.get("throttled_requests_at_c_min", jr.get("throttled_requests_at_recommended", 0)),
+                    "max_wait_ms": jr.get("max_wait_ms_at_c_min", jr.get("max_wait_ms_at_recommended", 0)),
+                    "q_min_paced_tpm": (res.get("gap_analysis") or {}).get("q_min_paced_tpm"),
+                }
+            )
+        ptu = estimate_ptu_for_jobs(jobs, model=req.model, headroom_multiplier=1.2)
+        return {"trace_name": trace_name, "quota_tpm": req.quota_tpm, "model": req.model, "rows": rows, "ptu": ptu}
+    except (ValidationError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/replay")

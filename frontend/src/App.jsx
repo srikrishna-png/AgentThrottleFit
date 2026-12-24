@@ -55,6 +55,7 @@ export default function App() {
   const [traces, setTraces] = useState([]);
   const [selectedTraceId, setSelectedTraceId] = useState("");
   const [profileId, setProfileId] = useState("openai_preflight");
+  const [sidebarTrigger, setSidebarTrigger] = useState(0);
   const [lastPlan, setLastPlan] = useState(null);
 
   const refreshHealth = async () => {
@@ -97,12 +98,9 @@ export default function App() {
   const dbConnected = !!health?.db?.connected;
 
   const handleSidebarProfile = (pid) => {
-    if (pid === "azure_ptu_weighted") {
-      setActiveTab("planner");
-      return;
-    }
     setProfileId(pid);
     setActiveTab("planner");
+    setSidebarTrigger((n) => n + 1);
   };
 
   return (
@@ -242,8 +240,10 @@ export default function App() {
                 onSelectTrace={setSelectedTraceId}
                 profileId={profileId}
                 onSelectProfile={setProfileId}
+                sidebarTrigger={sidebarTrigger}
                 lastPlan={lastPlan}
                 onPlanComplete={setLastPlan}
+                onJumpToReplay={() => setActiveTab("replay")}
                 onRefreshTraces={refreshTraces}
                 dbConnected={dbConnected}
               />

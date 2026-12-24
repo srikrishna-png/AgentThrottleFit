@@ -111,6 +111,78 @@ def test_live_mini_benchmark_and_fuzz(client):
     assert fr.json()["failed"] == 0
 
 
+def test_compare_providers_and_max_output_override(client):
+    rag_jobs = [
+        {
+            "job_id": f"ticket-{i}",
+            "agent_id": f"bot-{i}",
+            "arrival_ms": i * 400,
+            "deadline_ms": 25000,
+            "requests": [
+                {
+                    "request_id": f"r-{i}",
+                    "pre_compute_ms": 0,
+                    "model_latency_ms": 2500,
+                    "input_tokens": 1100,
+                    "estimated_input_tokens": 1150,
+                    "output_tokens": 150,
+                    "max_output_tokens": 4096,
+                    "cached_tokens": 500,
+                }
+            ],
+        }
+        for i in range(6)
+    ]
+    cmp_res = client.post(
+        "/api/compare-providers",
+        json={"model": "gpt-4o", "quota_tpm": 12000, "fixed_rpm": 60, "inline_jobs": rag_jobs},
+    )
+    assert cmp_res.status_code == 200
+    cmp_body = cmp_res.json()
+    by_id = {r["profile_id"]: r for r in cmp_body["rows"]}
+    assert set(by_id) == {
+        "actual_usage_baseline",
+        "openai_preflight",
+        "azure_payg_predeploy_plan",
+        "azure_payg_foundry_consumption",
+    }
+    assert by_id["actual_usage_baseline"]["status"] == "JOINTLY_VALID"
+    assert by_id["openai_preflight"]["status"] != "JOINTLY_VALID"
+    assert by_id["azure_payg_predeploy_plan"]["inflation_pct"] > by_id["openai_preflight"]["inflation_pct"]
+    assert cmp_body["ptu"]["estimator"] == "model_specific_ptu_estimator"
+
+    # Verify compare-providers wait counts match /api/plan exactly (no early-exit mismatch)
+    direct = client.post(
+        "/api/plan",
+        json={
+            "provider_profile": "openai_preflight",
+            "model": "gpt-4o",
+            "quota_tpm": 12000,
+            "fixed_rpm": 60,
+            "persist_run": False,
+            "inline_jobs": rag_jobs,
+        },
+    ).json()
+    assert by_id["openai_preflight"]["throttled_requests"] == direct["joint_replay"]["throttled_requests_at_c_min"]
+    assert by_id["openai_preflight"]["max_wait_ms"] == direct["joint_replay"]["max_wait_ms_at_c_min"]
+
+    # Trimming max_output_tokens clears the phantom reservation without increasing quota
+    trimmed = client.post(
+        "/api/plan",
+        json={
+            "provider_profile": "openai_preflight",
+            "model": "gpt-4o",
+            "quota_tpm": 12000,
+            "fixed_rpm": 60,
+            "max_output_tokens_override": 512,
+            "persist_run": False,
+            "inline_jobs": rag_jobs,
+        },
+    )
+    assert trimmed.status_code == 200
+    assert trimmed.json()["status"] == "JOINTLY_VALID"
+
+
 def test_isolated_mongo_crud_and_json_schema_if_available():
     status = ping_database()
     if not status["connected"]:
