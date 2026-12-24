@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from "react";
-import { Activity, BarChart3, Database, FlaskConical, Gauge, GitBranch } from "lucide-react";
+import { Activity, BarChart3, Cpu, Database, FlaskConical, Gauge, GitBranch } from "lucide-react";
 import { apiFetch } from "./api/client.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { TopBar } from "./components/TopBar.jsx";
@@ -11,14 +11,29 @@ const BenchmarksTab = lazy(() => import("./tabs/BenchmarksTab.jsx"));
 const EdgeCasesTab = lazy(() => import("./tabs/EdgeCasesTab.jsx"));
 const DatasetsDocsTab = lazy(() => import("./tabs/DatasetsDocsTab.jsx"));
 
-const TABS = [
-  { id: "planner", label: "Safe Range Planner", icon: Gauge },
-  { id: "replay", label: "Trace Replay", icon: Activity },
-  { id: "trace", label: "Algorithm Trace", icon: GitBranch },
-  { id: "benchmarks", label: "Benchmarks", icon: BarChart3 },
-  { id: "edge-cases", label: "Edge Cases & Proofs", icon: FlaskConical },
-  { id: "datasets", label: "Datasets, History & Docs", icon: Database },
+const NAV_GROUPS = [
+  {
+    heading: "CONSOLE",
+    items: [
+      { id: "planner", label: "Safe Range Planner", icon: Gauge },
+      { id: "replay", label: "Trace Waterfall", icon: Activity },
+    ],
+  },
+  {
+    heading: "VERIFICATION",
+    items: [
+      { id: "trace", label: "Algorithm Trace", icon: GitBranch },
+      { id: "benchmarks", label: "Benchmarks", icon: BarChart3 },
+      { id: "edge-cases", label: "Edge Cases & Proofs", icon: FlaskConical },
+    ],
+  },
+  {
+    heading: "DATA & DOCS",
+    items: [{ id: "datasets", label: "Datasets & History", icon: Database }],
+  },
 ];
+
+const ALL_TABS = NAV_GROUPS.flatMap((g) => g.items);
 
 export default function App() {
   const [dark, toggleTheme] = useTheme();
@@ -34,9 +49,7 @@ export default function App() {
     try {
       const { data } = await apiFetch("/api/health");
       setHealth(data);
-      if (data?.db?.connected) {
-        refreshTraces();
-      }
+      if (data?.db?.connected) refreshTraces();
     } catch {
       setHealth({ db: { connected: false, mode: "offline" }, solver_version: "1.0.0" });
     }
@@ -68,52 +81,91 @@ export default function App() {
     refreshCatalog();
   }, []);
 
+  const activeLabel = ALL_TABS.find((t) => t.id === activeTab)?.label || "Planner";
+  const dbConnected = !!health?.db?.connected;
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <TopBar health={health} dark={dark} onToggleTheme={toggleTheme} />
-
-      <div className="flex flex-1 max-w-[1440px] w-full mx-auto">
-        <nav className="hidden lg:flex w-60 shrink-0 flex-col gap-1 p-4 border-r border-[var(--border-color)]">
-          {TABS.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-left transition ${
-                  active
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <Icon size={16} />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <main className="flex-1 min-w-0 p-4 md:p-6 space-y-5">
-          {/* Mobile horizontal tab strip */}
-          <div className="lg:hidden flex gap-2 overflow-x-auto pb-1">
-            {TABS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${
-                  activeTab === id
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "surface-subtle text-[var(--text-secondary)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+    <div className="min-h-screen flex bg-[var(--bg-app)]">
+      {/* Persistent dark obsidian command sidebar (Guardian-inspired, complements ThresholdFit light style) */}
+      <aside className="hidden lg:flex w-60 shrink-0 flex-col justify-between bg-[var(--bg-sidebar)] text-slate-200 border-r border-slate-800/80 sticky top-0 h-screen p-3.5">
+        <div className="space-y-6">
+          <div className="flex items-center gap-2.5 px-2 pt-1">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-900/40 shrink-0">
+              <Cpu size={17} />
+            </div>
+            <div className="min-w-0">
+              <div className="font-bold text-sm tracking-wide text-white leading-none">AGENTTHROTTLE</div>
+              <div className="text-[10px] tracking-[0.18em] text-blue-400 font-semibold mt-1">FIT · AES CONSOLE</div>
+            </div>
           </div>
 
-          <Suspense fallback={<div className="card p-6 text-sm text-[var(--text-secondary)]">Loading tab…</div>}>
+          <nav className="space-y-5">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.heading} className="space-y-1">
+                <div className="px-2.5 text-[10px] font-bold tracking-[0.16em] text-slate-500 mb-1.5">
+                  {group.heading}
+                </div>
+                {group.items.map(({ id, label, icon: Icon }) => {
+                  const active = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setActiveTab(id)}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition border ${
+                        active
+                          ? "bg-blue-600/20 text-blue-300 border-blue-500/40 shadow-sm"
+                          : "border-transparent text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
+                      }`}
+                    >
+                      <Icon size={15} className={active ? "text-blue-400" : ""} />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+        </div>
+
+        {/* Live Engine Sync card pinned at bottom (Guardian-inspired) */}
+        <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-1.5 text-[11px]">
+          <div className="flex items-center gap-2 font-bold tracking-wider uppercase text-slate-200">
+            <span className={`w-2 h-2 rounded-full ${dbConnected ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-amber-400"}`} />
+            <span>{dbConnected ? "ENGINE SYNCED" : "LOCAL SOLVER"}</span>
+          </div>
+          <div className="flex justify-between text-slate-400 font-mono">
+            <span>{dbConnected ? health.db.mode.toUpperCase() : "DB: OFF"}</span>
+            <span className="text-emerald-400">{dbConnected ? `${health.db.ping_ms ?? "–"} ms` : "v1.0.0"}</span>
+          </div>
+          <div className="text-[10px] text-slate-500">Pure Python · Zero Docker</div>
+        </div>
+      </aside>
+
+      {/* Main area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopBar health={health} dark={dark} onToggleTheme={toggleTheme} activeTabLabel={activeLabel} />
+
+        {/* Mobile horizontal tab strip */}
+        <div className="lg:hidden flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1">
+          {ALL_TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border ${
+                activeTab === id
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "surface-subtle text-[var(--text-secondary)]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <main className="flex-1 p-4 md:p-5 max-w-[1440px] w-full mx-auto">
+          <Suspense fallback={<div className="card p-6 text-sm text-[var(--text-secondary)]">Loading module…</div>}>
             {activeTab === "planner" && (
               <PlannerTab
                 profiles={profiles}
@@ -124,7 +176,7 @@ export default function App() {
                 lastPlan={lastPlan}
                 onPlanComplete={setLastPlan}
                 onRefreshTraces={refreshTraces}
-                dbConnected={!!health?.db?.connected}
+                dbConnected={dbConnected}
               />
             )}
             {activeTab === "replay" && <ReplayTab lastPlan={lastPlan} />}
@@ -139,7 +191,7 @@ export default function App() {
                   setSelectedTraceId(id);
                   setActiveTab("planner");
                 }}
-                dbConnected={!!health?.db?.connected}
+                dbConnected={dbConnected}
                 maxUploadBytes={health?.max_upload_bytes || 4718592}
               />
             )}

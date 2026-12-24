@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 export function useTheme() {
   const [dark, setDark] = useState(() => {
     try {
-      return localStorage.getItem("atf-theme") === "dark";
+      const saved = localStorage.getItem("atf-theme");
+      return saved === null ? true : saved === "dark";
     } catch {
-      return false;
+      return true;
     }
   });
 
