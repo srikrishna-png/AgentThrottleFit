@@ -3,10 +3,10 @@ import {
   Activity,
   BarChart3,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
+  Cpu,
   Database,
   Gauge,
+  LayoutGrid,
   ShieldCheck,
   TrendingUp,
 } from "lucide-react";
@@ -21,34 +21,40 @@ const BenchmarksTab = lazy(() => import("./tabs/BenchmarksTab.jsx"));
 const EdgeCasesTab = lazy(() => import("./tabs/EdgeCasesTab.jsx"));
 const DatasetsDocsTab = lazy(() => import("./tabs/DatasetsDocsTab.jsx"));
 
-const NAV_GROUPS = [
-  {
-    heading: "MAIN",
-    items: [
-      { id: "planner", label: "Optimizer", sub: "Overview & AES", icon: Gauge },
-      { id: "replay", label: "Trace Waterfall", sub: "Lanes & 429 Waits", icon: Activity },
-      { id: "trace", label: "Algorithm Trace", sub: "AlgoViz Stepper", icon: TrendingUp },
-      { id: "benchmarks", label: "Benchmarks", sub: "50k × 1M Proof", icon: BarChart3 },
-      { id: "edge-cases", label: "Edge Case Lab", sub: "Presets & Fuzz", icon: ShieldCheck },
-    ],
-  },
-  {
-    heading: "DATA & ANALYSIS",
-    items: [{ id: "datasets", label: "Datasets & History", sub: "Traces, Runs & CSV", icon: Database }],
-  },
+const NAV_ITEMS = [
+  { id: "planner", label: "Overview", icon: LayoutGrid },
+  { id: "replay", label: "Trace Waterfall", icon: Activity },
+  { id: "trace", label: "Algorithm Trace", icon: TrendingUp },
+  { id: "benchmarks", label: "Benchmarks", icon: BarChart3 },
+  { id: "edge-cases", label: "Edge Case Lab", icon: ShieldCheck },
+  { id: "datasets", label: "Datasets & Runs", icon: Database },
 ];
 
-const ALL_TABS = NAV_GROUPS.flatMap((g) => g.items);
+const PROVIDER_DOTS = {
+  openai_preflight: "bg-emerald-400",
+  azure_payg_predeploy_plan: "bg-cyan-400",
+  azure_payg_foundry_consumption: "bg-amber-400",
+  azure_ptu_weighted: "bg-violet-400",
+  actual_usage_baseline: "bg-slate-400",
+};
+
+const PROVIDER_SHORT = {
+  openai_preflight: "OpenAI Pre-flight",
+  azure_payg_predeploy_plan: "Azure Pre-deploy",
+  azure_payg_foundry_consumption: "Foundry Replay",
+  azure_ptu_weighted: "Azure PTU Est.",
+  actual_usage_baseline: "Actual Baseline",
+};
 
 export default function App() {
   const [dark, toggleTheme] = useTheme();
   const [activeTab, setActiveTab] = useState("planner");
-  const [collapsed, setCollapsed] = useState(false);
   const [health, setHealth] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [ptuModels, setPtuModels] = useState([]);
   const [traces, setTraces] = useState([]);
   const [selectedTraceId, setSelectedTraceId] = useState("");
+  const [profileId, setProfileId] = useState("openai_preflight");
   const [lastPlan, setLastPlan] = useState(null);
 
   const refreshHealth = async () => {
@@ -87,141 +93,130 @@ export default function App() {
     refreshCatalog();
   }, []);
 
-  const activeLabel = ALL_TABS.find((t) => t.id === activeTab)?.label || "Optimizer";
+  const activeLabel = NAV_ITEMS.find((t) => t.id === activeTab)?.label || "Overview";
   const dbConnected = !!health?.db?.connected;
+
+  const handleSidebarProfile = (pid) => {
+    if (pid === "azure_ptu_weighted") {
+      setActiveTab("planner");
+      return;
+    }
+    setProfileId(pid);
+    setActiveTab("planner");
+  };
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-app)]">
-      {/* ThresholdFit sidebar structure + Image 1 glowing System Status pulse footer */}
-      <aside
-        className={`hidden lg:flex shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-color)] sticky top-0 h-screen transition-all duration-200 ${
-          collapsed ? "w-20" : "w-64"
-        }`}
-      >
-        <div
-          className={`px-3 border-b border-[var(--border-color)]/60 flex ${
-            collapsed ? "py-3 flex-col items-center gap-2" : "h-16 items-center justify-between"
-          }`}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl tf-logo-gradient text-white flex items-center justify-center shadow-lg shadow-indigo-900/30 shrink-0">
-              <TrendingUp size={20} strokeWidth={2.4} />
-            </div>
-            {!collapsed && (
-              <div className="min-w-0">
-                <div className="font-bold text-[15px] tracking-tight text-[var(--text-primary)] leading-tight truncate">
-                  AgentThrottleFit
-                </div>
-                <div className="text-[11px] text-cyan-500 dark:text-cyan-400 font-medium truncate">
-                  Safe AES &amp; Quota Engine
-                </div>
-              </div>
-            )}
+      {/* Image 1 minimalist left bar: compact logo mark, clean single-line nav, wired provider dots, glowing System Status pulse */}
+      <aside className="hidden lg:flex w-56 shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-color)] sticky top-0 h-screen p-3">
+        {/* Minimal brand header */}
+        <div className="h-12 px-2.5 flex items-center gap-2.5 mb-2">
+          <div className="w-7 h-7 rounded-lg tf-logo-gradient text-white flex items-center justify-center shrink-0">
+            <Cpu size={14} strokeWidth={2.4} />
           </div>
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] shrink-0"
-          >
-            {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-          </button>
+          <span className="font-bold text-sm tracking-tight text-[var(--text-primary)] truncate">
+            AgentThrottleFit
+          </span>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-5">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.heading} className="space-y-1">
-              {!collapsed && (
-                <div className="px-3 pb-1 text-[10px] font-bold tracking-[0.14em] text-[var(--text-secondary)]/75">
-                  {group.heading}
-                </div>
-              )}
-              {group.items.map(({ id, label, sub, icon: Icon }) => {
-                const active = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setActiveTab(id)}
-                    title={collapsed ? `${label} — ${sub}` : undefined}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition ${
-                      active
-                        ? "tf-gradient text-white glow-indigo"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <Icon size={18} className="shrink-0" />
-                    {!collapsed && (
-                      <div className="min-w-0">
-                        <div className={`text-sm font-semibold leading-tight truncate ${active ? "text-white" : "text-[var(--text-primary)]"}`}>
-                          {label}
-                        </div>
-                        <div className={`text-[11px] truncate ${active ? "text-indigo-100" : "text-[var(--text-secondary)]"}`}>
-                          {sub}
-                        </div>
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-
-          <div className="space-y-1">
-            {!collapsed && (
-              <div className="px-3 pb-1 text-[10px] font-bold tracking-[0.14em] text-[var(--text-secondary)]/75">
-                LEARN
-              </div>
-            )}
-            <a
-              href="/docs"
-              target="_blank"
-              rel="noreferrer"
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition"
-            >
-              <BookOpen size={18} className="shrink-0" />
-              {!collapsed && (
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold leading-tight text-[var(--text-primary)]">Docs &amp; API</div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">Swagger /docs</div>
-                </div>
-              )}
-            </a>
-          </div>
+        {/* Clean single-line navigation */}
+        <nav className="space-y-1">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition ${
+                  active
+                    ? "bg-gradient-to-r from-blue-600/90 to-indigo-600/80 text-white shadow-[0_0_16px_rgba(37,99,235,0.45)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <Icon size={15} className="shrink-0" />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+          <a
+            href="/docs"
+            target="_blank"
+            rel="noreferrer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition"
+          >
+            <BookOpen size={15} className="shrink-0" />
+            <span className="truncate">Docs &amp; API</span>
+          </a>
         </nav>
 
-        {/* Image 1-inspired glowing System Status card */}
-        {!collapsed && (
-          <div className="p-3">
-            <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 space-y-2">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-[var(--text-primary)]">System Status</span>
-                <span className={`w-2 h-2 rounded-full ${dbConnected ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-cyan-400 shadow-[0_0_8px_#22d3ee]"}`} />
-              </div>
-              <div className="text-[10px] text-[var(--text-secondary)]">
-                {dbConnected ? `MongoDB ${health.db.mode} · ${health.db.ping_ms ?? "–"} ms` : "Pure Python Engine Ready"}
-              </div>
-              <svg viewBox="0 0 180 26" className="w-full h-6" aria-hidden="true">
-                <defs>
-                  <linearGradient id="pulseGrad" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#22d3ee" />
-                    <stop offset="60%" stopColor="#6366f1" />
-                    <stop offset="100%" stopColor="#a855f7" />
-                  </linearGradient>
-                </defs>
-                <polyline
-                  fill="none"
-                  stroke="url(#pulseGrad)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points="0,18 20,16 36,9 54,19 72,14 90,6 108,17 128,12 146,18 164,8 180,14"
-                />
-              </svg>
-            </div>
+        {/* Image 1 "AI AGENTS"-style live provider profile switcher */}
+        <div className="mt-5 pt-4 border-t border-[var(--border-color)]/70 flex-1 overflow-y-auto">
+          <div className="px-3 pb-2 text-[10px] font-bold tracking-[0.14em] uppercase text-[var(--text-secondary)]/75">
+            Providers
           </div>
-        )}
+          <div className="space-y-0.5">
+            {(profiles.length
+              ? profiles
+              : Object.keys(PROVIDER_SHORT).map((id) => ({ profile_id: id }))
+            ).map((p) => {
+              const pid = p.profile_id;
+              const selected = activeTab === "planner" && profileId === pid;
+              return (
+                <button
+                  key={pid}
+                  type="button"
+                  onClick={() => handleSidebarProfile(pid)}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-xs transition ${
+                    selected
+                      ? "bg-[var(--bg-subtle)] text-[var(--text-primary)] font-semibold"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Gauge size={12} className="shrink-0 opacity-75" />
+                    <span className="truncate">{PROVIDER_SHORT[pid] || pid}</span>
+                  </span>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${PROVIDER_DOTS[pid] || "bg-slate-400"}`} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Image 1 pinned System Status pulse card */}
+        <div className="pt-3">
+          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-[var(--text-primary)]">System Status</span>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  dbConnected ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-emerald-400/90 shadow-[0_0_8px_#34d399]"
+                }`}
+              />
+            </div>
+            <div className="text-[10px] text-[var(--text-secondary)]">
+              {dbConnected ? `MongoDB ${health.db.mode} · ${health.db.ping_ms ?? "–"} ms` : "All Engines Operational"}
+            </div>
+            <svg viewBox="0 0 180 26" className="w-full h-6" aria-hidden="true">
+              <defs>
+                <linearGradient id="sidebarPulse" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#22d3ee" />
+                  <stop offset="60%" stopColor="#6366f1" />
+                  <stop offset="100%" stopColor="#a855f7" />
+                </linearGradient>
+              </defs>
+              <polyline
+                fill="none"
+                stroke="url(#sidebarPulse)"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points="0,18 22,15 40,8 58,20 78,13 96,5 116,17 136,11 154,18 170,8 180,14"
+              />
+            </svg>
+          </div>
+        </div>
       </aside>
 
       {/* Main Content */}
@@ -231,11 +226,11 @@ export default function App() {
           dark={dark}
           onToggleTheme={toggleTheme}
           activeTabLabel={activeLabel}
-          profileLabel={lastPlan?.provider?.display_name}
+          profileLabel={PROVIDER_SHORT[profileId]}
         />
 
         <div className="lg:hidden flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1">
-          {ALL_TABS.map(({ id, label }) => (
+          {NAV_ITEMS.map(({ id, label }) => (
             <button
               key={id}
               type="button"
@@ -258,6 +253,8 @@ export default function App() {
                 traces={traces}
                 selectedTraceId={selectedTraceId}
                 onSelectTrace={setSelectedTraceId}
+                profileId={profileId}
+                onSelectProfile={setProfileId}
                 lastPlan={lastPlan}
                 onPlanComplete={setLastPlan}
                 onRefreshTraces={refreshTraces}

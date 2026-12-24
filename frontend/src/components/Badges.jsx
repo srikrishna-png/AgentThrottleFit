@@ -72,8 +72,8 @@ export function KpiCard({ label, value, sub, badge, tone = "blue", icon: Icon, s
         </div>
         {sub && <div className="text-[10px] text-[var(--text-secondary)] truncate mt-0.5" title={sub}>{sub}</div>}
       </div>
-      <svg width="70" height="24" viewBox="0 0 70 24" className="hidden 2xl:block shrink-0 opacity-85" aria-hidden="true">
-        <polyline fill="none" stroke={t.stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" points={pts} />
+      <svg width="46" height="22" viewBox="0 0 70 24" className="hidden xl:block shrink-0 opacity-85" aria-hidden="true">
+        <polyline fill="none" stroke={t.stroke} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" points={pts} />
       </svg>
     </div>
   );

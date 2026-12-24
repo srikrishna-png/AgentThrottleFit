@@ -67,12 +67,13 @@ export default function PlannerTab({
   traces,
   selectedTraceId,
   onSelectTrace,
+  profileId,
+  onSelectProfile,
   lastPlan,
   onPlanComplete,
   dbConnected,
 }) {
   const [sourceMode, setSourceMode] = useState(dbConnected ? "mongo" : "inline");
-  const [profileId, setProfileId] = useState("openai_preflight");
   const [model, setModel] = useState("gpt-4o");
   const [quotaTpm, setQuotaTpm] = useState(12000);
   const [fixedRpm, setFixedRpm] = useState(60);
@@ -391,7 +392,7 @@ export default function PlannerTab({
 
           <label className="block space-y-1 md:col-span-2">
             <span className="font-semibold text-[var(--text-secondary)]">Versioned Provider Profile</span>
-            <select value={profileId} onChange={(e) => setProfileId(e.target.value)} className="w-full tf-input px-3 py-2 text-sm">
+            <select value={profileId} onChange={(e) => onSelectProfile(e.target.value)} className="w-full tf-input px-3 py-2 text-sm">
               {admissionProfiles.map((p) => (
                 <option key={p.profile_id} value={p.profile_id}>{p.display_name} ({p.version})</option>
               ))}
