@@ -225,7 +225,7 @@ export default function PlannerTab({
       <ErrorBanner message={error} onDismiss={() => setError("")} />
 
       {/* Top Row: 4 Slim Image-1 KPI Cards with Inline Sparklines */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <KpiCard
           label="Min AES (Mode A)"
           value={lastPlan ? (lastPlan.c_min_aes ?? "INF") : "–"}

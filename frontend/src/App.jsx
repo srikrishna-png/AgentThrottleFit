@@ -107,14 +107,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-app)]">
-      {/* Image 1 minimalist left bar: compact logo mark, clean single-line nav, wired provider dots, glowing System Status pulse */}
-      <aside className="hidden lg:flex w-56 shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-color)] sticky top-0 h-screen p-3">
+      {/* Permanent left sidebar (compact icon rail on <640px; full nav at >=640px — NO top tab bar!) */}
+      <aside className="flex w-16 sm:w-48 xl:w-56 shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-color)] sticky top-0 h-screen p-2 sm:p-3">
         {/* Minimal brand header */}
-        <div className="h-12 px-2.5 flex items-center gap-2.5 mb-2">
+        <div className="h-12 px-1 sm:px-2 flex items-center justify-center sm:justify-start gap-2.5 mb-2">
           <div className="w-7 h-7 rounded-lg tf-logo-gradient text-white flex items-center justify-center shrink-0">
             <Cpu size={14} strokeWidth={2.4} />
           </div>
-          <span className="font-bold text-sm tracking-tight text-[var(--text-primary)] truncate">
+          <span className="hidden sm:inline font-bold text-sm tracking-tight text-[var(--text-primary)] truncate">
             AgentThrottleFit
           </span>
         </div>
@@ -128,14 +128,15 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left transition ${
+                title={label}
+                className={`w-full flex items-center justify-center sm:justify-start gap-2.5 px-2 sm:px-3 py-2 rounded-lg text-[13px] font-medium text-left transition ${
                   active
                     ? "bg-gradient-to-r from-blue-600/90 to-indigo-600/80 text-white shadow-[0_0_16px_rgba(37,99,235,0.45)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                <Icon size={15} className="shrink-0" />
-                <span className="truncate">{label}</span>
+                <Icon size={16} className="shrink-0" />
+                <span className="hidden sm:inline truncate">{label}</span>
               </button>
             );
           })}
@@ -143,15 +144,16 @@ export default function App() {
             href="/docs"
             target="_blank"
             rel="noreferrer"
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-left text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition"
+            title="Docs & API"
+            className="w-full flex items-center justify-center sm:justify-start gap-2.5 px-2 sm:px-3 py-2 rounded-lg text-[13px] font-medium text-left text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition"
           >
-            <BookOpen size={15} className="shrink-0" />
-            <span className="truncate">Docs &amp; API</span>
+            <BookOpen size={16} className="shrink-0" />
+            <span className="hidden sm:inline truncate">Docs &amp; API</span>
           </a>
         </nav>
 
         {/* Image 1 "AI AGENTS"-style live provider profile switcher */}
-        <div className="mt-5 pt-4 border-t border-[var(--border-color)]/70 flex-1 overflow-y-auto">
+        <div className="hidden sm:block mt-5 pt-4 border-t border-[var(--border-color)]/70 flex-1 overflow-y-auto">
           <div className="px-3 pb-2 text-[10px] font-bold tracking-[0.14em] uppercase text-[var(--text-secondary)]/75">
             Providers
           </div>
@@ -185,7 +187,7 @@ export default function App() {
         </div>
 
         {/* Image 1 pinned System Status pulse card */}
-        <div className="pt-3">
+        <div className="hidden sm:block pt-3">
           <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-semibold text-[var(--text-primary)]">System Status</span>
@@ -195,7 +197,7 @@ export default function App() {
                 }`}
               />
             </div>
-            <div className="text-[10px] text-[var(--text-secondary)]">
+            <div className="text-[10px] text-[var(--text-secondary)] truncate">
               {dbConnected ? `MongoDB ${health.db.mode} · ${health.db.ping_ms ?? "–"} ms` : "All Engines Operational"}
             </div>
             <svg viewBox="0 0 180 26" className="w-full h-6" aria-hidden="true">
@@ -229,22 +231,7 @@ export default function App() {
           profileLabel={PROVIDER_SHORT[profileId]}
         />
 
-        <div className="lg:hidden flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1">
-          {NAV_ITEMS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap ${
-                activeTab === id ? "tf-gradient text-white" : "surface-subtle text-[var(--text-secondary)]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <main className="flex-1 p-4 md:p-6 max-w-[1380px] w-full mx-auto space-y-5">
+        <main className="flex-1 p-3.5 md:p-5 max-w-[1380px] w-full mx-auto space-y-4">
           <Suspense fallback={<div className="card p-6 text-sm text-[var(--text-secondary)]">Loading…</div>}>
             {activeTab === "planner" && (
               <PlannerTab

@@ -13,7 +13,7 @@ export function TopBar({ health, dark, onToggleTheme, activeTabLabel, profileLab
     : "DB Offline";
 
   return (
-    <header className="sticky top-0 z-20 h-16 border-b border-[var(--border-color)] bg-[var(--bg-app)]/95 backdrop-blur px-5 md:px-7 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-20 h-14 border-b border-[var(--border-color)] bg-[var(--bg-app)]/95 backdrop-blur px-4 md:px-6 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <h1 className="text-lg md:text-xl font-bold tracking-tight text-[var(--text-primary)] truncate">
           {activeTabLabel}
