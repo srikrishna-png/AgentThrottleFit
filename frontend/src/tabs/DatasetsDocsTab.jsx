@@ -121,7 +121,7 @@ export default function DatasetsDocsTab({ traces, onRefreshTraces, onSelectTrace
       {notice && <div className="rounded-xl bg-emerald-500/12 border border-emerald-500/30 px-4 py-2 text-xs text-emerald-700 dark:text-emerald-300">{notice}</div>}
 
       {!dbConnected && (
-        <div className="card p-4 text-xs text-amber-700 dark:text-amber-300">
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200">
           MongoDB is currently unconfigured/offline. Set <code>MONGODB_URI</code> in <code>.env</code> (local MongoDB or Atlas M0) to enable trace persistence, history, and <code>$facet</code> analytics.
         </div>
       )}
@@ -286,7 +286,7 @@ export default function DatasetsDocsTab({ traces, onRefreshTraces, onSelectTrace
       <div className="card p-5 space-y-2 text-xs text-[var(--text-secondary)]">
         <div className="font-semibold text-sm text-[var(--text-primary)]">Scope &amp; Proof Quick Reference</div>
         <ul className="list-disc pl-5 space-y-1">
-          <li><strong>Mode A (`heapq` FIFO):</strong> Exact minimum AES count for deterministic <code>(arrival_ms, job_id)</code> FIFO dispatch — not global optimal scheduling.</li>
+          <li><strong>Mode A (<code>heapq</code> FIFO):</strong> Exact minimum AES count for deterministic <code>(arrival_ms, job_id)</code> FIFO dispatch — not global optimal scheduling.</li>
           <li><strong>Mode B (Conservative Ceiling):</strong> Unshifted sliding windows (<code>60s</code> TPM only; <code>1s/10s</code> RPM only), pre-sorted prefix sums <code>O(W_count)</code> per probe.</li>
           <li><strong>Mode C1/C2 (Quota):</strong> Binary search only on fixed-order traces (<code>1 req, pre_compute=0</code>). Multi-request traces use upward grid scan because throttling can swap order (<code>Q=80</code> pass vs <code>Q=90</code> fail).</li>
           <li><strong>Azure PTU:</strong> Separate <code>model_specific_ptu_estimator</code> reading editable JSON weights — never mixed with sliding-window admission.</li>
