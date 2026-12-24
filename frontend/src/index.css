@@ -2,32 +2,32 @@
 
 :root {
   color-scheme: light;
-  --bg-app: #f4f6fb;
-  --bg-sidebar: #ffffff;
+  --bg-app: #f3f6fc;
+  --bg-sidebar: #f9fbff;
   --bg-surface: #ffffff;
-  --bg-input: #f8fafd;
-  --bg-subtle: #eef2f9;
+  --bg-input: #f2f5fb;
+  --bg-subtle: #eaf0fa;
   --text-primary: #0f172a;
-  --text-secondary: #64748b;
-  --border-color: #dde4f0;
-  --accent-from: #4f46e5;
-  --accent-to: #7c3aed;
-  --chart-grid: rgba(15, 23, 42, 0.07);
+  --text-secondary: #5b6b84;
+  --border-color: #d6e0ef;
+  --chart-grid: rgba(15, 23, 42, 0.08);
+  --glow-cyan: rgba(6, 182, 212, 0.25);
+  --glow-indigo: rgba(99, 102, 241, 0.28);
 }
 
 .dark {
   color-scheme: dark;
-  --bg-app: #080c17;
-  --bg-sidebar: #0c111f;
-  --bg-surface: #101626;
-  --bg-input: #0b101d;
-  --bg-subtle: #151e33;
-  --text-primary: #f1f5f9;
-  --text-secondary: #8392ab;
-  --border-color: #1e2942;
-  --accent-from: #4f46e5;
-  --accent-to: #7c3aed;
+  --bg-app: #060a14;
+  --bg-sidebar: #090e1c;
+  --bg-surface: #0d1424;
+  --bg-input: #0a101e;
+  --bg-subtle: #121c32;
+  --text-primary: #eef2fb;
+  --text-secondary: #8394b3;
+  --border-color: #1c2944;
   --chart-grid: rgba(148, 163, 184, 0.09);
+  --glow-cyan: rgba(34, 211, 238, 0.35);
+  --glow-indigo: rgba(99, 102, 241, 0.38);
 }
 
 html,
@@ -35,6 +35,12 @@ body {
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.dark body {
+  background-image:
+    radial-gradient(ellipse 65% 45% at 10% -5%, rgba(56, 189, 248, 0.08), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 95% 0%, rgba(124, 58, 237, 0.09), transparent 60%);
 }
 
 .card {
@@ -46,14 +52,14 @@ body {
 .tf-input {
   background-color: var(--bg-input);
   border: 1px solid var(--border-color);
-  border-radius: 0.75rem;
+  border-radius: 0.7rem;
   color: var(--text-primary);
 }
 
 .tf-input:focus {
   outline: none;
-  border-color: #6366f1;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.22);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
 }
 
 .surface-subtle {
@@ -62,15 +68,45 @@ body {
 }
 
 .tf-gradient {
-  background-image: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  background-image: linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #7c3aed 100%);
 }
 
 .tf-gradient:hover {
-  background-image: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  background-image: linear-gradient(135deg, #1d4ed8 0%, #4338ca 55%, #6d28d9 100%);
 }
 
 .tf-logo-gradient {
-  background-image: linear-gradient(135deg, #38bdf8 0%, #4f46e5 65%, #7c3aed 100%);
+  background-image: linear-gradient(135deg, #22d3ee 0%, #4f46e5 60%, #9333ea 100%);
+}
+
+.algoviz-grid {
+  background-image:
+    linear-gradient(to right, var(--chart-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--chart-grid) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.pipeline-bar {
+  background-image: linear-gradient(180deg, #38bdf8 0%, #6366f1 48%, #e879f9 100%);
+  box-shadow: 0 0 18px rgba(99, 102, 241, 0.28);
+}
+
+.pipeline-bar-emerald {
+  background-image: linear-gradient(180deg, #2dd4bf 0%, #10b981 100%);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.26);
+}
+
+.pipeline-bar-amber {
+  background-image: linear-gradient(180deg, #38bdf8 0%, #f59e0b 100%);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.24);
+}
+
+.glow-cyan {
+  box-shadow: 0 0 18px var(--glow-cyan);
+}
+
+.glow-indigo {
+  box-shadow: 0 0 18px var(--glow-indigo);
 }
 
 .mono-square {

@@ -25,16 +25,16 @@ const NAV_GROUPS = [
   {
     heading: "MAIN",
     items: [
-      { id: "planner", label: "Optimizer", sub: "Live AES Planner", icon: Gauge },
+      { id: "planner", label: "Optimizer", sub: "Overview & AES", icon: Gauge },
       { id: "replay", label: "Trace Waterfall", sub: "Lanes & 429 Waits", icon: Activity },
-      { id: "trace", label: "Algorithm Trace", sub: "Time-Travel & Race", icon: TrendingUp },
+      { id: "trace", label: "Algorithm Trace", sub: "AlgoViz Stepper", icon: TrendingUp },
       { id: "benchmarks", label: "Benchmarks", sub: "50k × 1M Proof", icon: BarChart3 },
       { id: "edge-cases", label: "Edge Case Lab", sub: "Presets & Fuzz", icon: ShieldCheck },
     ],
   },
   {
     heading: "DATA & ANALYSIS",
-    items: [{ id: "datasets", label: "Datasets & History", sub: "MongoDB & CSV", icon: Database }],
+    items: [{ id: "datasets", label: "Datasets & History", sub: "Traces, Runs & CSV", icon: Database }],
   },
 ];
 
@@ -67,7 +67,7 @@ export default function App() {
       setProfiles(data.profiles || []);
       setPtuModels(data.ptu_models || []);
     } catch {
-      /* handled in tabs */
+      /* handled inside tabs */
     }
   };
 
@@ -92,13 +92,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-app)]">
-      {/* Exact ThresholdFit-style sidebar (sky->indigo logo, title+subtitle items, indigo->violet active pill, collapse chevron) */}
+      {/* ThresholdFit sidebar structure + Image 1 glowing System Status pulse footer */}
       <aside
         className={`hidden lg:flex shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-color)] sticky top-0 h-screen transition-all duration-200 ${
           collapsed ? "w-20" : "w-64"
         }`}
       >
-        <div className={`px-3 border-b border-[var(--border-color)]/60 flex ${collapsed ? "py-3 flex-col items-center gap-2" : "h-16 items-center justify-between"}`}>
+        <div
+          className={`px-3 border-b border-[var(--border-color)]/60 flex ${
+            collapsed ? "py-3 flex-col items-center gap-2" : "h-16 items-center justify-between"
+          }`}
+        >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl tf-logo-gradient text-white flex items-center justify-center shadow-lg shadow-indigo-900/30 shrink-0">
               <TrendingUp size={20} strokeWidth={2.4} />
@@ -108,8 +112,8 @@ export default function App() {
                 <div className="font-bold text-[15px] tracking-tight text-[var(--text-primary)] leading-tight truncate">
                   AgentThrottleFit
                 </div>
-                <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                  Binary Search on Answer
+                <div className="text-[11px] text-cyan-500 dark:text-cyan-400 font-medium truncate">
+                  Safe AES &amp; Quota Engine
                 </div>
               </div>
             )}
@@ -143,7 +147,7 @@ export default function App() {
                     title={collapsed ? `${label} — ${sub}` : undefined}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition ${
                       active
-                        ? "tf-gradient text-white shadow-lg shadow-indigo-900/35"
+                        ? "tf-gradient text-white glow-indigo"
                         : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                     }`}
                   >
@@ -180,12 +184,44 @@ export default function App() {
               {!collapsed && (
                 <div className="min-w-0">
                   <div className="text-sm font-semibold leading-tight text-[var(--text-primary)]">Docs &amp; API</div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">Concepts &amp; /docs</div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">Swagger /docs</div>
                 </div>
               )}
             </a>
           </div>
         </nav>
+
+        {/* Image 1-inspired glowing System Status card */}
+        {!collapsed && (
+          <div className="p-3">
+            <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[var(--text-primary)]">System Status</span>
+                <span className={`w-2 h-2 rounded-full ${dbConnected ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-cyan-400 shadow-[0_0_8px_#22d3ee]"}`} />
+              </div>
+              <div className="text-[10px] text-[var(--text-secondary)]">
+                {dbConnected ? `MongoDB ${health.db.mode} · ${health.db.ping_ms ?? "–"} ms` : "Pure Python Engine Ready"}
+              </div>
+              <svg viewBox="0 0 180 26" className="w-full h-6" aria-hidden="true">
+                <defs>
+                  <linearGradient id="pulseGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#22d3ee" />
+                    <stop offset="60%" stopColor="#6366f1" />
+                    <stop offset="100%" stopColor="#a855f7" />
+                  </linearGradient>
+                </defs>
+                <polyline
+                  fill="none"
+                  stroke="url(#pulseGrad)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points="0,18 20,16 36,9 54,19 72,14 90,6 108,17 128,12 146,18 164,8 180,14"
+                />
+              </svg>
+            </div>
+          </div>
+        )}
       </aside>
 
       {/* Main Content */}
@@ -198,7 +234,6 @@ export default function App() {
           profileLabel={lastPlan?.provider?.display_name}
         />
 
-        {/* Mobile horizontal tab strip */}
         <div className="lg:hidden flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1">
           {ALL_TABS.map(({ id, label }) => (
             <button
@@ -214,7 +249,7 @@ export default function App() {
           ))}
         </div>
 
-        <main className="flex-1 p-5 md:p-7 max-w-[1320px] w-full mx-auto space-y-5">
+        <main className="flex-1 p-4 md:p-6 max-w-[1380px] w-full mx-auto space-y-5">
           <Suspense fallback={<div className="card p-6 text-sm text-[var(--text-secondary)]">Loading…</div>}>
             {activeTab === "planner" && (
               <PlannerTab
