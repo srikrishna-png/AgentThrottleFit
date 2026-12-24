@@ -98,7 +98,7 @@ export default function App() {
           collapsed ? "w-20" : "w-64"
         }`}
       >
-        <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-color)]/60">
+        <div className={`px-3 border-b border-[var(--border-color)]/60 flex ${collapsed ? "py-3 flex-col items-center gap-2" : "h-16 items-center justify-between"}`}>
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl tf-logo-gradient text-white flex items-center justify-center shadow-lg shadow-indigo-900/30 shrink-0">
               <TrendingUp size={20} strokeWidth={2.4} />
@@ -118,6 +118,7 @@ export default function App() {
             type="button"
             onClick={() => setCollapsed((c) => !c)}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] shrink-0"
           >
             {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
