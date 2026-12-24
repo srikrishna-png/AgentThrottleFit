@@ -1,0 +1,193 @@
+{
+  "generated_at": "2026-12-24T15:36:50.438410+00:00",
+  "python_version": "3.14.0",
+  "event_count": 50000,
+  "runs_per_case": 5,
+  "linear_cap": 500,
+  "suite_a": {
+    "search_variable": "AES concurrency (workers)",
+    "range": [
+      1,
+      10000
+    ],
+    "event_count": 50000,
+    "binary": {
+      "optimal": 197,
+      "feasible_calls": 15,
+      "total_ms": 703.888,
+      "p95_check_ms": 61.4445,
+      "solves_per_sec": 1.42
+    },
+    "exponential": {
+      "optimal": 197,
+      "feasible_calls": 17,
+      "total_ms": 436.097,
+      "p95_check_ms": 55.7467,
+      "solves_per_sec": 2.3
+    },
+    "linear": {
+      "measured_calls": 197,
+      "extrapolated": false,
+      "estimated_full_calls": 197,
+      "estimated_full_ms": 4258.98
+    }
+  },
+  "suite_b": {
+    "search_variable": "AES concurrency ceiling (unshifted envelope)",
+    "range": [
+      1,
+      5000
+    ],
+    "event_count": 50000,
+    "agent_count": 5000,
+    "precompute_ms": 131.429,
+    "binary": {
+      "optimal": 2500,
+      "feasible_calls": 14,
+      "total_ms": 0.01,
+      "p95_check_ms": 0.0005,
+      "solves_per_sec": 96378.64
+    },
+    "linear": {
+      "measured_calls": 2501,
+      "measured_ms": 1.198,
+      "extrapolated": false
+    }
+  },
+  "suite_c": {
+    "range": [
+      1,
+      1000000
+    ],
+    "cases": [
+      {
+        "label": "1% (~10K TPM)",
+        "tokens_per_event": 1,
+        "true_q_min_tpm": 9934,
+        "position_pct": 0.99,
+        "binary": {
+          "optimal": 9934,
+          "feasible_calls": 21,
+          "total_ms": 2991.281,
+          "p95_check_ms": 176.0571,
+          "solves_per_sec": 0.34
+        },
+        "exponential": {
+          "optimal": 9934,
+          "feasible_calls": 29,
+          "total_ms": 2286.12,
+          "p95_check_ms": 158.3647,
+          "solves_per_sec": 0.44
+        },
+        "linear": {
+          "measured_calls": 500,
+          "measured_ms": 2036.151,
+          "p95_check_ms": 7.6502,
+          "extrapolated": true,
+          "estimated_full_calls": 9934,
+          "estimated_full_ms": 40454.26
+        },
+        "check_speedup_x": 473.0,
+        "check_reduction_pct": 99.7886
+      },
+      {
+        "label": "50% (~500K TPM)",
+        "tokens_per_event": 50,
+        "true_q_min_tpm": 496700,
+        "position_pct": 49.67,
+        "binary": {
+          "optimal": 496700,
+          "feasible_calls": 21,
+          "total_ms": 3355.345,
+          "p95_check_ms": 201.3402,
+          "solves_per_sec": 0.3
+        },
+        "exponential": {
+          "optimal": 496700,
+          "feasible_calls": 39,
+          "total_ms": 3068.681,
+          "p95_check_ms": 182.3491,
+          "solves_per_sec": 0.33
+        },
+        "linear": {
+          "measured_calls": 500,
+          "measured_ms": 49.349,
+          "p95_check_ms": 0.1766,
+          "extrapolated": true,
+          "estimated_full_calls": 496700,
+          "estimated_full_ms": 49022.9
+        },
+        "check_speedup_x": 23652.4,
+        "check_reduction_pct": 99.9958
+      },
+      {
+        "label": "99% (~990K TPM)",
+        "tokens_per_event": 99,
+        "true_q_min_tpm": 983466,
+        "position_pct": 98.35,
+        "binary": {
+          "optimal": 983466,
+          "feasible_calls": 21,
+          "total_ms": 3203.832,
+          "p95_check_ms": 176.1373,
+          "solves_per_sec": 0.31
+        },
+        "exponential": {
+          "optimal": 983466,
+          "feasible_calls": 41,
+          "total_ms": 4535.234,
+          "p95_check_ms": 262.3689,
+          "solves_per_sec": 0.23
+        },
+        "linear": {
+          "measured_calls": 500,
+          "measured_ms": 28.971,
+          "p95_check_ms": 0.0871,
+          "extrapolated": true,
+          "estimated_full_calls": 983466,
+          "estimated_full_ms": 56983.99
+        },
+        "check_speedup_x": 46831.7,
+        "check_reduction_pct": 99.9979
+      }
+    ],
+    "scaling_curve": [
+      {
+        "range_hi": 1000,
+        "true_optimal": null,
+        "binary_calls": 10,
+        "binary_ms": 175.135,
+        "linear_calls": 1000,
+        "linear_ms": 3037.2,
+        "linear_extrapolated": true
+      },
+      {
+        "range_hi": 10000,
+        "true_optimal": 9934,
+        "binary_calls": 15,
+        "binary_ms": 3063.203,
+        "linear_calls": 9934,
+        "linear_ms": 36367.18,
+        "linear_extrapolated": true
+      },
+      {
+        "range_hi": 100000,
+        "true_optimal": 49670,
+        "binary_calls": 18,
+        "binary_ms": 3361.632,
+        "linear_calls": 49670,
+        "linear_ms": 24126.81,
+        "linear_extrapolated": true
+      },
+      {
+        "range_hi": 1000000,
+        "true_optimal": 496700,
+        "binary_calls": 21,
+        "binary_ms": 3391.536,
+        "linear_calls": 496700,
+        "linear_ms": 33410.03,
+        "linear_extrapolated": true
+      }
+    ]
+  }
+}
